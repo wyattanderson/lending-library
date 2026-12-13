@@ -13,46 +13,58 @@ import (
 
 func TestLoadPrecedence(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	contents := "logging:\n  level: warn\nhttp:\n  listen: localhost:9000\n"
+	contents := "logging:\n  level: warn\nhttp:\n  listen: localhost:9000\ndatabase:\n  path: file.db\n"
 	require.NoError(t, os.WriteFile(path, []byte(contents), 0o600))
 
 	tests := []struct {
-		name        string
-		args        []string
-		environment string
-		listenEnv   string
-		want        string
-		wantListen  string
+		name         string
+		args         []string
+		environment  string
+		listenEnv    string
+		databaseEnv  string
+		want         string
+		wantListen   string
+		wantDatabase string
 	}{
-		{name: "defaults", want: "info", wantListen: "127.0.0.1:8080"},
 		{
-			name:       "file",
-			args:       []string{"--config", path},
-			want:       "warn",
-			wantListen: "localhost:9000",
+			name:         "defaults",
+			want:         "info",
+			wantListen:   "127.0.0.1:8080",
+			wantDatabase: "lending-library.db",
 		},
 		{
-			name:        "environment",
-			args:        []string{"--config", path},
-			environment: "error",
-			listenEnv:   "localhost:9001",
-			want:        "error",
-			wantListen:  "localhost:9001",
+			name:         "file",
+			args:         []string{"--config", path},
+			want:         "warn",
+			wantListen:   "localhost:9000",
+			wantDatabase: "file.db",
 		},
 		{
-			name:        "flag",
-			args:        []string{"--config", path, "--log-level", "debug", "--listen", ":9002"},
-			environment: "error",
-			listenEnv:   "localhost:9001",
-			want:        "debug",
-			wantListen:  ":9002",
+			name:         "environment",
+			args:         []string{"--config", path},
+			environment:  "error",
+			listenEnv:    "localhost:9001",
+			databaseEnv:  "env.db",
+			want:         "error",
+			wantListen:   "localhost:9001",
+			wantDatabase: "env.db",
 		},
 		{
-			name:        "explicit empty flag",
-			args:        []string{"--log-level=", "--listen="},
-			environment: "error",
-			listenEnv:   "localhost:9001",
-			want:        "",
+			name:         "flag",
+			args:         []string{"--config", path, "--log-level", "debug", "--listen", ":9002"},
+			environment:  "error",
+			listenEnv:    "localhost:9001",
+			want:         "debug",
+			wantListen:   ":9002",
+			wantDatabase: "file.db",
+		},
+		{
+			name:         "explicit empty flag",
+			args:         []string{"--log-level=", "--listen="},
+			environment:  "error",
+			listenEnv:    "localhost:9001",
+			want:         "",
+			wantDatabase: "lending-library.db",
 		},
 	}
 	for _, tt := range tests {
@@ -61,6 +73,7 @@ func TestLoadPrecedence(t *testing.T) {
 			for key, value := range map[string]string{
 				"LOGGING__LEVEL": tt.environment,
 				"HTTP__LISTEN":   tt.listenEnv,
+				"DATABASE__PATH": tt.databaseEnv,
 			} {
 				t.Setenv(envPrefix+key, value)
 				if value == "" {
@@ -79,6 +92,7 @@ func TestLoadPrecedence(t *testing.T) {
 			require.NoError(t, cmd.Run(t.Context(), append([]string{"service"}, tt.args...)))
 			assert.Equal(t, tt.want, got.Logging.Level)
 			assert.Equal(t, tt.wantListen, got.HTTP.Listen)
+			assert.Equal(t, tt.wantDatabase, got.Database.Path)
 		})
 	}
 }

@@ -2,6 +2,8 @@
 package daemon
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
 	"log/slog"
 	"os"
@@ -9,13 +11,31 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/wyattanderson/lending-library/internal/config"
+	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 // Module wires the service constructors and lifecycle hooks.
 var Module = fx.Module("daemon",
-	fx.Provide(newLogger, newMux, newHTTPServer),
-	fx.Invoke(registerHTTP),
+	fx.Provide(newLogger, newDatabase, store.NewStore, newMux, newHTTPServer),
+	fx.Invoke(registerDatabase, registerHTTP),
 )
+
+func newDatabase(cfg config.Config) (*sql.DB, error) {
+	return store.Open(cfg.Database.Path)
+}
+
+func registerDatabase(lc fx.Lifecycle, pool *sql.DB) {
+	lc.Append(fx.Hook{
+		OnStart: func(ctx context.Context) error {
+			if err := pool.PingContext(ctx); err != nil {
+				_ = pool.Close()
+				return fmt.Errorf("open SQLite database (run Atlas migrations first): %w", err)
+			}
+			return nil
+		},
+		OnStop: func(context.Context) error { return pool.Close() },
+	})
+}
 
 func newLogger(cfg config.Config) (*slog.Logger, error) {
 	var level slog.Level

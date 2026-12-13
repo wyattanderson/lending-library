@@ -5,7 +5,7 @@ through a fictional community workshop. A single action, like returning a drill,
 changes its availability, the member's loan count, and the workshop overview.
 
 The React and Relay frontend shares a GraphQL schema with the Go service built
-with gqlgen. SQLite and sqlc are planned for persistence.
+with gqlgen. The backend uses SQLite, Atlas migrations, and sqlc.
 The [project overview](docs/overview.md) describes the lending
 rules, the app, and the scenarios we'll use to exercise that stack.
 
@@ -25,6 +25,41 @@ mise run fmt           # format Go and frontend source
 mise run lint          # lint Go source
 mise run check         # build and run routine Go and frontend checks
 ```
+
+## SQLite
+
+`mise run run` applies pending Atlas migrations before starting the service.
+The default database is `lending-library.db` in the repo root. Git ignores it
+and its SQLite sidecars. A fresh database is empty. The demo still uses its
+own fixtures and the GraphQL resolvers are still stubs.
+
+When running the binary directly, run `mise run db:migrate` first. The service
+opens an existing file relative to its working directory. Set
+`LENDING_LIBRARY_DATABASE__PATH` to override the path for both Atlas and the
+service. The service also reads `database.path` from YAML. If using that
+setting, point Atlas at the same file with the environment variable. The
+systemd unit uses `/var/lib/lending-library` as its working directory.
+
+Edit [schema.hcl](internal/store/schema.hcl) for table changes and
+[queries/](internal/store/queries/) for query changes.
+
+```sh
+mise run db:diff -- add_example  # generate a named migration for review
+mise run generate:sql           # regenerate Go from migrations and queries
+mise run db:check               # check Atlas hashes, schema parity, and sqlc output
+mise run db:migrate             # apply pending migrations to the local file
+```
+
+Commit migrations, `atlas.sum`, and generated Go together. `db:diff` formats
+new migrations for sqlc before Atlas computes the checksum. After manually
+editing an unapplied migration, run `mise exec -- atlas migrate hash --env local`.
+
+Fx provides [*store.Store](internal/store/store.go). It exposes the generated
+reads directly, including batch lookups for loaders. Match batch results by
+ID. IDs are table-local integers and timestamps are Unix microseconds. Pass
+the same `AsOf` to page and count queries for a consistent overdue cutoff.
+Use [CheckOut, ExtendLoan, and ReturnLoan](internal/store/lending.go) to
+commit each loan change and its activity together.
 
 ## Frontend
 

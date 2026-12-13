@@ -5,6 +5,8 @@ After=network.target
 [Service]
 Type=simple
 DynamicUser=yes
+StateDirectory=lending-library
+WorkingDirectory=/var/lib/lending-library
 ExecStart=/usr/local/bin/lending-library serve --config /etc/lending-library/config.yaml
 Restart=on-failure
 RestartSec=5s

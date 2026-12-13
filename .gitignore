@@ -12,3 +12,5 @@
 /ui/src/routeTree.gen.ts
 /ui/src/**/__generated__/
 /.pnpm-store/
+/lending-library.db
+/lending-library.db-*

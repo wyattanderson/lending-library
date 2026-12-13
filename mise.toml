@@ -8,6 +8,8 @@ go = "1.27.1"
 golangci-lint = "2.15.0"
 goreleaser = "2.16.0"
 "go:github.com/caarlos0/svu" = "1.12.0"
+atlas = "1.4.0"
+sqlc = "1.31.1"
 
 [tasks.build]
 description = "Build the local development binary"
@@ -16,8 +18,33 @@ run = "go build -trimpath -o bin/lending-library ./cmd/lending-library"
 
 [tasks.run]
 description = "Run the daemon (pass flags after --)"
-depends = ["ui:build"]
+depends = ["ui:build", "db:migrate"]
 run = "go run ./cmd/lending-library serve"
+
+[tasks."db:diff"]
+description = "Generate an Atlas migration from the workshop schema"
+run = "EDITOR=./internal/store/format-migration.sh atlas migrate diff --env local --edit"
+
+[tasks."db:migrate"]
+description = "Create or migrate the local SQLite database"
+run = "atlas migrate apply --env local"
+
+[tasks."generate:sql"]
+description = "Regenerate the Go queries from the Atlas migrations and SQL"
+run = "sqlc generate"
+
+[tasks."db:check"]
+description = "Validate migration history, schema parity, and generated queries"
+run = '''
+set -eu
+atlas migrate validate --env local
+diff=$(atlas schema diff --env local --from file://internal/store/migrations --to env://src --format '{% raw %}{{ sql . }}{% endraw %}')
+if [ -n "$diff" ]; then
+  echo "$diff" >&2
+  exit 1
+fi
+sqlc diff
+'''
 
 [tasks."generate:graphql"]
 description = "Regenerate the GraphQL server, models, and resolver stubs"
@@ -48,7 +75,7 @@ run = "goreleaser check"
 
 [tasks.check]
 description = "Run routine validation"
-depends = ["fmt:check", "lint", "test", "build", "release:check", "ui:check"]
+depends = ["fmt:check", "lint", "test", "build", "release:check", "ui:check", "db:check"]
 
 [tasks."ui:install"]
 description = "Install locked frontend dependencies"

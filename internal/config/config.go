@@ -17,8 +17,14 @@ const envPrefix = "LENDING_LIBRARY_"
 
 // Config contains service settings.
 type Config struct {
-	HTTP    HTTP    `koanf:"http"`
-	Logging Logging `koanf:"logging"`
+	Database Database `koanf:"database"`
+	HTTP     HTTP     `koanf:"http"`
+	Logging  Logging  `koanf:"logging"`
+}
+
+// Database identifies the SQLite file managed by Atlas.
+type Database struct {
+	Path string `koanf:"path"`
 }
 
 // HTTP configures the HTTP listener.
@@ -45,6 +51,7 @@ func Load(cmd *cli.Command) (Config, error) {
 	k := koanf.New(".")
 	if err := k.Load(
 		confmap.Provider(map[string]any{
+			"database.path": "lending-library.db",
 			"http.listen":   "127.0.0.1:8080",
 			"logging.level": "info",
 		}, "."),
