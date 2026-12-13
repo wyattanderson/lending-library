@@ -1,7 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import { LoanTable } from "@/components/LoanTable";
-import { Pagination, pageSearch } from "@/components/Pagination";
+import {
+  PaginatedTable,
+  pageSearch,
+  useDeferredPage,
+} from "@/components/Pagination";
 import type { loansQuery } from "./__generated__/loansQuery.graphql";
 
 const filters = ["ALL", "ACTIVE", "OVERDUE", "RETURNED"] as const;
@@ -15,28 +19,28 @@ export const Route = createFileRoute("/loans")({
   component: Loans,
 });
 
-function Loans() {
-  const { filter = "ALL", after } = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const { loans } = useLazyLoadQuery<loansQuery>(
-    graphql`
-      query loansQuery($filter: LoanFilter!, $after: String) {
-        loans(filter: $filter, first: 10, after: $after) {
-          edges {
-            node {
-              id
-              ...LoanTable_loan
-            }
-          }
-          pageInfo {
-            hasNextPage
-            endCursor
-          }
+const query = graphql`
+  query loansQuery($filter: LoanFilter = ALL, $after: String) {
+    loans(filter: $filter, first: 10, after: $after) {
+      edges {
+        node {
+          id
+          ...LoanTable_loan
         }
       }
-    `,
-    { filter, after },
-  );
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`;
+
+function Loans() {
+  const { page, isPending } = useDeferredPage(query, Route.useSearch());
+  const { filter = "ALL", after } = page;
+  const navigate = Route.useNavigate();
+  const { loans } = useLazyLoadQuery<loansQuery>(query, page);
   return (
     <>
       <div className="page-heading">
@@ -54,14 +58,14 @@ function Loans() {
           ))}
         </nav>
       </div>
-      <section className="panel overflow-hidden">
+      <PaginatedTable
+        isPending={isPending}
+        pageInfo={loans.pageInfo}
+        after={after}
+        onChange={(after) => navigate({ search: { filter, after } })}
+      >
         <LoanTable edges={loans.edges} />
-        <Pagination
-          pageInfo={loans.pageInfo}
-          after={after}
-          onChange={(after) => navigate({ search: { filter, after } })}
-        />
-      </section>
+      </PaginatedTable>
     </>
   );
 }

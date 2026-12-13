@@ -1,7 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import { Button } from "@/components/ui/button";
-import { Pagination, pageSearch } from "@/components/Pagination";
+import {
+  PaginatedTable,
+  pageSearch,
+  useDeferredPage,
+} from "@/components/Pagination";
 import type { equipmentQuery } from "./__generated__/equipmentQuery.graphql";
 
 export const Route = createFileRoute("/equipment")({
@@ -12,33 +16,33 @@ export const Route = createFileRoute("/equipment")({
   component: Equipment,
 });
 
-function Equipment() {
-  const { q, after } = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const { equipment } = useLazyLoadQuery<equipmentQuery>(
-    graphql`
-      query equipmentQuery($q: String, $after: String) {
-        equipment(search: $q, first: 10, after: $after) {
-          edges {
-            node {
-              id
-              assetTag
-              name
-              category {
-                name
-              }
-              availability
-            }
+const query = graphql`
+  query equipmentQuery($q: String, $after: String) {
+    equipment(search: $q, first: 10, after: $after) {
+      edges {
+        node {
+          id
+          assetTag
+          name
+          category {
+            name
           }
-          pageInfo {
-            hasNextPage
-            endCursor
-          }
+          availability
         }
       }
-    `,
-    { q, after },
-  );
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`;
+
+function Equipment() {
+  const { page, isPending } = useDeferredPage(query, Route.useSearch());
+  const { q, after } = page;
+  const navigate = Route.useNavigate();
+  const { equipment } = useLazyLoadQuery<equipmentQuery>(query, page);
   return (
     <>
       <div className="page-heading">
@@ -61,10 +65,15 @@ function Equipment() {
             className="min-w-0 rounded-lg border bg-card px-3 py-2 text-sm"
             defaultValue={q}
           />
-          <Button>Search</Button>
+          <Button disabled={isPending}>Search</Button>
         </form>
       </div>
-      <section className="panel overflow-hidden">
+      <PaginatedTable
+        isPending={isPending}
+        pageInfo={equipment.pageInfo}
+        after={after}
+        onChange={(after) => navigate({ search: { q, after } })}
+      >
         <table className="data-table">
           <thead>
             <tr>
@@ -93,12 +102,7 @@ function Equipment() {
         {!equipment.edges.length && (
           <p className="p-6">No matching equipment.</p>
         )}
-        <Pagination
-          pageInfo={equipment.pageInfo}
-          after={after}
-          onChange={(after) => navigate({ search: { q, after } })}
-        />
-      </section>
+      </PaginatedTable>
     </>
   );
 }
