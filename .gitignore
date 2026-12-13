@@ -1,0 +1,6 @@
+/bin/
+/dist/
+/config.yaml
+/mise.local.toml
+/mise.local.lock
+.DS_Store

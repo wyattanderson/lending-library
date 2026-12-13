@@ -1,0 +1,66 @@
+[settings]
+lockfile = true
+
+[tools]
+go = "1.27.1"
+golangci-lint = "2.15.0"
+goreleaser = "2.16.0"
+"go:github.com/caarlos0/svu" = "1.12.0"
+
+[tasks.build]
+description = "Build the local development binary"
+run = "go build -trimpath -o bin/go-service-template ./cmd/go-service-template"
+
+[tasks.run]
+description = "Run the daemon (pass flags after --)"
+run = "go run ./cmd/go-service-template serve"
+
+[tasks.fmt]
+description = "Format Go source"
+run = "golangci-lint fmt"
+
+[tasks."fmt:check"]
+description = "Check Go formatting"
+run = "golangci-lint fmt --diff"
+
+[tasks.lint]
+description = "Lint Go source (includes go vet and staticcheck)"
+run = "golangci-lint run"
+
+[tasks.test]
+description = "Run tests with the race detector"
+run = "go test -race ./..."
+
+[tasks."release:check"]
+description = "Validate GoReleaser configuration"
+run = "goreleaser check"
+
+[tasks.check]
+description = "Run routine validation"
+depends = ["fmt:check", "lint", "test", "build", "release:check"]
+
+[tasks.snapshot]
+description = "Build Linux snapshot binaries into dist/ without publishing"
+run = "goreleaser release --snapshot --clean"
+
+[tasks.release]
+description = "Publish the current version tag (requires GITHUB_TOKEN)"
+run = "goreleaser release --clean"
+
+[tasks."version:next"]
+description = "Preview the next version from conventional commits"
+run = "svu next"
+
+[tasks.tag-release]
+description = "Tag and push the next semantic version"
+run = '''
+set -eu
+if [ -n "$(git status --porcelain)" ]; then
+  echo "Commit or stash changes before tagging a release." >&2
+  exit 1
+fi
+git fetch origin --tags
+tag=$(svu next)
+git tag -a "$tag" -m "Release $tag"
+git push origin "refs/tags/$tag"
+'''
