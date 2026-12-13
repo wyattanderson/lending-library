@@ -1,0 +1,318 @@
+"""An instant expressed as an RFC 3339 timestamp."""
+scalar Time
+
+"""Deliver a fragment separately from the initial response."""
+directive @defer(if: Boolean = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT
+
+"""A record with a stable, globally unique ID that can be refetched via Query.node."""
+interface Node {
+  id: ID!
+}
+
+type Query {
+  node(id: ID!): Node
+  overview: WorkshopOverview!
+  categories: [Category!]!
+
+  """Ordered by name, then ID. All supplied filters must match."""
+  equipment(
+    search: String
+    categoryId: ID
+    availability: EquipmentAvailability
+    first: Int! = 20
+    after: String
+  ): EquipmentConnection!
+  equipmentItem(id: ID!): Equipment
+
+  """Ordered by name, then ID."""
+  members(first: Int! = 20, after: String): MemberConnection!
+  member(id: ID!): Member
+
+  """Use OVERDUE for the overview's list of past-due loans."""
+  loans(
+    filter: LoanFilter! = ALL
+    first: Int! = 20
+    after: String
+  ): LoanConnection!
+  loan(id: ID!): Loan
+}
+
+type Category implements Node {
+  id: ID!
+  name: String!
+}
+
+"""One physical item. Search matches its name or workshop asset tag."""
+type Equipment implements Node {
+  id: ID!
+  assetTag: String!
+  name: String!
+  category: Category!
+  condition: EquipmentCondition!
+  """Derived from the item's condition and current loan."""
+  availability: EquipmentAvailability!
+  """Present exactly when availability is ON_LOAN, including overdue loans."""
+  currentLoan: Loan
+
+  """All loans, including returns. A history error leaves the item readable."""
+  loanHistory(first: Int! = 20, after: String): LoanConnection
+}
+
+enum EquipmentCondition {
+  SERVICEABLE
+  UNDER_MAINTENANCE
+}
+
+enum EquipmentAvailability {
+  AVAILABLE
+  ON_LOAN
+  UNDER_MAINTENANCE
+}
+
+type Member implements Node {
+  id: ID!
+  name: String!
+  status: MemberStatus!
+  """Includes overdue loans, independent of the activeLoans page size."""
+  activeLoanCount: Int!
+
+  """Current loans. This field and loanHistory can fail and be retried independently."""
+  activeLoans(first: Int! = 5, after: String): LoanConnection
+  """All loans, including active and returned loans."""
+  loanHistory(first: Int! = 20, after: String): LoanConnection
+}
+
+enum MemberStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+type Loan implements Node {
+  id: ID!
+  equipment: Equipment!
+  borrower: Member!
+  checkedOutAt: Time!
+  dueAt: Time!
+  returnedAt: Time
+  """ACTIVE until a return is recorded."""
+  status: LoanStatus!
+  """True only while active and past due."""
+  isOverdue: Boolean!
+}
+
+enum LoanStatus {
+  ACTIVE
+  RETURNED
+}
+
+enum LoanFilter {
+  ALL
+  ACTIVE
+  RETURNED
+  """The subset of ACTIVE loans whose due time has passed."""
+  OVERDUE
+}
+
+"""The workshop has a single overview with the same ID across reads and writes."""
+type WorkshopOverview implements Node {
+  id: ID!
+  equipmentCount: Int!
+  availableEquipmentCount: Int!
+  equipmentUnderMaintenanceCount: Int!
+  memberCount: Int!
+  loanCount: Int!
+  """Also the number of items on loan. Includes overdue loans."""
+  activeLoanCount: Int!
+  overdueLoanCount: Int!
+  """Newest events first."""
+  recentActivity(limit: Int! = 10): [LendingActivity!]!
+}
+
+type LendingActivity implements Node {
+  id: ID!
+  kind: LendingActivityKind!
+  occurredAt: Time!
+  """The due date recorded for this event, preserved across later extensions."""
+  dueAt: Time!
+  """The loan in its current state."""
+  loan: Loan!
+}
+
+enum LendingActivityKind {
+  CHECKED_OUT
+  RETURNED
+  EXTENDED
+}
+
+"""
+Opaque cursors encode the full sort key, including the ID. Continue strictly
+after that key with the same filters, even if the item has left the results.
+Refresh earlier pages to see items that newly qualify before the cursor.
+Each totalCount counts all matching records before pagination.
+"""
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+type EquipmentConnection {
+  edges: [EquipmentEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type EquipmentEdge {
+  cursor: String!
+  node: Equipment!
+}
+
+type MemberConnection {
+  edges: [MemberEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type MemberEdge {
+  cursor: String!
+  node: Member!
+}
+
+"""Newest checkouts first, with ties broken by descending loan ID."""
+type LoanConnection {
+  edges: [LoanEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type LoanEdge {
+  cursor: String!
+  node: Loan!
+}
+
+type Mutation {
+  """
+  Check availability, membership and the five-loan limit atomically with checkout.
+  The due time must be in the future.
+  """
+  checkOutEquipment(input: CheckOutEquipmentInput!): CheckOutEquipmentResult!
+  """Record the return time on the server. The loan stays in both histories."""
+  returnLoan(loanId: ID!): ReturnLoanResult!
+  """The new due time must be in the future and later than the current due time."""
+  extendLoan(input: ExtendLoanInput!): ExtendLoanResult!
+  """An item on loan cannot be put under maintenance."""
+  updateEquipment(input: UpdateEquipmentInput!): UpdateEquipmentResult!
+  """Suspension prevents new checkouts and leaves existing loans active."""
+  setMemberStatus(memberId: ID!, status: MemberStatus!): SetMemberStatusResult!
+}
+
+input CheckOutEquipmentInput {
+  equipmentId: ID!
+  memberId: ID!
+  dueAt: Time!
+}
+
+input ExtendLoanInput {
+  loanId: ID!
+  dueAt: Time!
+}
+
+"""Omitted or null fields leave the corresponding values unchanged."""
+input UpdateEquipmentInput {
+  equipmentId: ID!
+  name: String
+  categoryId: ID
+  condition: EquipmentCondition
+}
+
+union CheckOutEquipmentResult =
+    LoanChange
+  | EquipmentOnLoanError
+  | EquipmentUnderMaintenanceError
+  | MemberSuspendedError
+  | LoanLimitReachedError
+  | InvalidDueDateError
+  | NotFoundError
+
+union ReturnLoanResult = LoanChange | LoanAlreadyReturnedError | NotFoundError
+
+union ExtendLoanResult =
+    LoanChange
+  | LoanAlreadyReturnedError
+  | InvalidDueDateError
+  | NotFoundError
+
+union UpdateEquipmentResult = EquipmentChange | EquipmentOnLoanError | NotFoundError
+
+union SetMemberStatusResult = MemberChange | NotFoundError
+
+"""Select loan.equipment and loan.borrower for their state after the write."""
+type LoanChange {
+  loan: Loan!
+  activity: LendingActivity!
+  overview: WorkshopOverview!
+}
+
+type EquipmentChange {
+  equipment: Equipment!
+  overview: WorkshopOverview!
+}
+
+type MemberChange {
+  member: Member!
+}
+
+"""An expected rejection. Unexpected failures use GraphQL field errors."""
+interface UserError {
+  message: String!
+}
+
+type EquipmentOnLoanError implements UserError {
+  message: String!
+  """Authoritative state, including currentLoan.borrower for a lost checkout race."""
+  equipment: Equipment!
+}
+
+type EquipmentUnderMaintenanceError implements UserError {
+  message: String!
+  equipment: Equipment!
+}
+
+type MemberSuspendedError implements UserError {
+  message: String!
+  member: Member!
+}
+
+type LoanLimitReachedError implements UserError {
+  message: String!
+  member: Member!
+  limit: Int!
+}
+
+type InvalidDueDateError implements UserError {
+  message: String!
+}
+
+type LoanAlreadyReturnedError implements UserError {
+  message: String!
+  loan: Loan!
+}
+
+type NotFoundError implements UserError {
+  message: String!
+  requestedId: ID!
+}
+
+type Subscription {
+  """Committed changes across sessions, including loans becoming overdue."""
+  workshopChanged: WorkshopChange!
+}
+
+union WorkshopChange = LoanChange | EquipmentChange | MemberChange | LoanBecameOverdue
+
+"""A due time passed without a write. No lending activity was recorded."""
+type LoanBecameOverdue {
+  loan: Loan!
+  overview: WorkshopOverview!
+}
