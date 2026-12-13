@@ -4,3 +4,11 @@
 /mise.local.toml
 /mise.local.lock
 .DS_Store
+/ui/node_modules/
+/ui/dist/site/
+/ui/.tanstack/
+/ui/playwright-report/
+/ui/test-results/
+/ui/src/routeTree.gen.ts
+/ui/src/**/__generated__/
+/.pnpm-store/

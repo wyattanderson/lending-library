@@ -1,0 +1,7 @@
+{
+  "src": "./src",
+  "schema": "../graph/schema.graphql",
+  "language": "typescript",
+  "customScalarTypes": { "Time": "string" },
+  "eagerEsModules": true
+}

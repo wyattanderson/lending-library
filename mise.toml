@@ -2,6 +2,8 @@
 lockfile = true
 
 [tools]
+node = "24.24.0"
+pnpm = "10.34.10"
 go = "1.27.1"
 golangci-lint = "2.15.0"
 goreleaser = "2.16.0"
@@ -9,14 +11,17 @@ goreleaser = "2.16.0"
 
 [tasks.build]
 description = "Build the local development binary"
+depends = ["ui:build"]
 run = "go build -trimpath -o bin/lending-library ./cmd/lending-library"
 
 [tasks.run]
 description = "Run the daemon (pass flags after --)"
+depends = ["ui:build"]
 run = "go run ./cmd/lending-library serve"
 
 [tasks.fmt]
-description = "Format Go source"
+description = "Format Go and UI source"
+depends = ["ui:fmt"]
 run = "golangci-lint fmt"
 
 [tasks."fmt:check"]
@@ -25,10 +30,12 @@ run = "golangci-lint fmt --diff"
 
 [tasks.lint]
 description = "Lint Go source (includes go vet and staticcheck)"
+wait_for = ["ui:build"]
 run = "golangci-lint run"
 
 [tasks.test]
 description = "Run tests with the race detector"
+wait_for = ["ui:build"]
 run = "go test -race ./..."
 
 [tasks."release:check"]
@@ -37,14 +44,63 @@ run = "goreleaser check"
 
 [tasks.check]
 description = "Run routine validation"
-depends = ["fmt:check", "lint", "test", "build", "release:check"]
+depends = ["fmt:check", "lint", "test", "build", "release:check", "ui:check"]
+
+[tasks."ui:install"]
+description = "Install locked frontend dependencies"
+dir = "ui"
+run = "pnpm install --frozen-lockfile"
+
+[tasks."ui:generate"]
+description = "Generate Relay artifacts and the route tree"
+depends = ["ui:install"]
+dir = "ui"
+run = "pnpm run generate"
+
+[tasks."ui:dev"]
+description = "Start Vite with a proxy to the GraphQL service"
+depends = ["ui:generate"]
+dir = "ui"
+run = "pnpm run dev"
+
+[tasks."ui:demo"]
+description = "Start Vite with a mock workshop"
+depends = ["ui:generate"]
+dir = "ui"
+run = "pnpm run demo"
+
+[tasks."ui:fmt"]
+description = "Format UI source"
+depends = ["ui:install"]
+dir = "ui"
+run = "pnpm run format"
+
+[tasks."ui:build"]
+description = "Build static UI assets for embedding"
+depends = ["ui:generate"]
+dir = "ui"
+run = "pnpm run build"
+
+[tasks."ui:check"]
+description = "Check formatting, lint, type-check, and test the frontend"
+depends = ["ui:generate"]
+dir = "ui"
+run = ["pnpm run format:check", "pnpm run lint", "pnpm run typecheck", "pnpm run test"]
+
+[tasks."ui:e2e"]
+description = "Install the matching Chromium and run browser tests"
+depends = ["ui:generate"]
+dir = "ui"
+run = ["pnpm exec playwright install chromium --only-shell", "pnpm run e2e"]
 
 [tasks.snapshot]
 description = "Build Linux snapshot binaries into dist/ without publishing"
+depends = ["ui:build"]
 run = "goreleaser release --snapshot --clean"
 
 [tasks.release]
 description = "Publish the current version tag (requires GITHUB_TOKEN)"
+depends = ["ui:build"]
 run = "goreleaser release --clean"
 
 [tasks."version:next"]

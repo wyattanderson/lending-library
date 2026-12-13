@@ -1,0 +1,56 @@
+@import "@fontsource-variable/inter/index.css";
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Inter Variable", sans-serif;
+  --color-background: #f7f7f2;
+  --color-foreground: #1e302b;
+  --color-primary: #20634e;
+  --color-primary-foreground: white;
+  --color-card: white;
+  --color-border: #e0e4dc;
+  --color-muted: #f1f4ee;
+  --color-muted-foreground: #617069;
+  --color-destructive: #ac3c24;
+}
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1 {
+    @apply text-[1.7rem] sm:text-[2rem] font-bold tracking-[-0.04em];
+  }
+  h2 {
+    @apply text-xl font-semibold tracking-tight;
+  }
+  th {
+    @apply font-medium text-muted-foreground;
+  }
+  :focus-visible {
+    outline: 3px solid #df981e;
+    outline-offset: 3px;
+  }
+}
+@layer components {
+  .wrap {
+    @apply mx-auto max-w-[1232px] px-4 sm:px-8;
+  }
+  .panel {
+    @apply rounded-2xl bg-card border shadow-[0_2px_3px_#19321305];
+  }
+  .page-heading {
+    @apply mb-6 flex flex-wrap items-center justify-between gap-3;
+  }
+  .data-table {
+    @apply w-full text-left text-sm;
+  }
+  .data-table :is(th, td) {
+    @apply border-t px-3 py-4 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6;
+  }
+  .data-table th {
+    @apply bg-[#f9faf7] py-3 text-xs;
+  }
+}

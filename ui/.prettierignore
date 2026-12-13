@@ -1,0 +1,7 @@
+dist
+**/__generated__
+src/routeTree.gen.ts
+.tanstack
+pnpm-lock.yaml
+playwright-report
+test-results

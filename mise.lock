@@ -69,3 +69,43 @@ url = "https://github.com/goreleaser/goreleaser/releases/download/v2.16.0/gorele
 checksum = "sha256:6a102e4d588fd3553a9ac7321ca6023a9f205843f4861ca35bd337dfa9e72ece"
 url = "https://github.com/goreleaser/goreleaser/releases/download/v2.16.0/goreleaser_Darwin_all.tar.gz"
 provenance = "github-attestations"
+
+[[tools.node]]
+version = "24.24.0"
+backend = "core:node"
+
+[tools.node."platforms.linux-arm64"]
+checksum = "sha256:b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8"
+url = "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.gz"
+
+[tools.node."platforms.linux-x64"]
+checksum = "sha256:dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937"
+url = "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.gz"
+
+[tools.node."platforms.macos-arm64"]
+checksum = "sha256:a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14"
+url = "https://nodejs.org/dist/v24.24.0/node-v24.24.0-darwin-arm64.tar.gz"
+
+[tools.node."platforms.macos-x64"]
+checksum = "sha256:584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272"
+url = "https://nodejs.org/dist/v24.24.0/node-v24.24.0-darwin-x64.tar.gz"
+
+[[tools.pnpm]]
+version = "10.34.10"
+backend = "aqua:pnpm/pnpm"
+
+[tools.pnpm."platforms.linux-arm64"]
+checksum = "sha256:d43fbbc2fd991ce463a9aab6cbcb019fde864470779010f16b1acc660c8495b3"
+url = "https://github.com/pnpm/pnpm/releases/download/v10.34.10/pnpm-linux-arm64"
+
+[tools.pnpm."platforms.linux-x64"]
+checksum = "sha256:fceb713618a4251feabbdf397d0ff941a098096f04e4f83df244d8745d74b62c"
+url = "https://github.com/pnpm/pnpm/releases/download/v10.34.10/pnpm-linux-x64"
+
+[tools.pnpm."platforms.macos-arm64"]
+checksum = "sha256:11534d174f4d5b5818ecebfd25b78018b8544388230d8acc367aa04bc083c737"
+url = "https://github.com/pnpm/pnpm/releases/download/v10.34.10/pnpm-macos-arm64"
+
+[tools.pnpm."platforms.macos-x64"]
+checksum = "sha256:8586f4390410bd1bc36046930978c5819832a33228fa78e027afd2b9c79ca74e"
+url = "https://github.com/pnpm/pnpm/releases/download/v10.34.10/pnpm-macos-x64"
