@@ -4,8 +4,9 @@ Lending Library is a small project for exploring frontend and backend patterns
 through a fictional community workshop. A single action, like returning a drill,
 changes its availability, the member's loan count, and the workshop overview.
 
-The React and Relay frontend uses the shared GraphQL schema. The planned Go
-backend uses gqlgen, SQLite, and sqlc. The [project overview](docs/overview.md) describes the lending
+The React and Relay frontend shares a GraphQL schema with the Go service built
+with gqlgen. SQLite and sqlc are planned for persistence.
+The [project overview](docs/overview.md) describes the lending
 rules, the app, and the scenarios we'll use to exercise that stack.
 
 ## Development
@@ -30,7 +31,7 @@ mise run check         # build and run routine Go and frontend checks
 Run `mise run ui:demo` and open the URL printed by Vite. This mode uses MSW
 and GraphQL.js to execute the UI queries against a small in-memory workshop.
 Explore the overview, search equipment, page through members, or filter loans
-and select an item to see loan details. The demo runs independently of the Go service.
+and select an item to see loan details. The Go resolvers are still stubs.
 
 The app in [ui/](ui/) uses React 19, React Compiler, strict TypeScript, Vite 8,
 Tailwind CSS 4, and Radix with a shadcn/ui component setup. TanStack Router owns
@@ -46,10 +47,25 @@ mise run ui:build      # build ui/dist/site without compiling Go
 
 Run `mise exec -- pnpm -C ui add <package>` to add a frontend dependency.
 Commit `ui/pnpm-lock.yaml` with dependency changes. The Relay artifacts and
-route tree are generated locally. The production build produces static assets
-for the Go service to embed without a Node runtime or mock data.
+route tree are generated locally. The development binary and Linux releases
+embed the production assets and serve the app at `/` without a Node runtime
+or mock data.
 
-Set `LENDING_LIBRARY_LOGGING__LEVEL` to configure the log level through the environment.
+## HTTP and GraphQL
+
+The service listens on `127.0.0.1:8080`. Open [GraphiQL](http://127.0.0.1:8080/playground)
+and run `{ __schema { queryType { name } } }` to try the `/graphql` endpoint.
+Introspection works while the application resolvers are still stubs.
+`GET /healthz` returns HTTP 200 without calling a resolver.
+
+Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to
+`serve --config`, set `LENDING_LIBRARY_HTTP__LISTEN`, or pass `serve --listen`.
+Flags override environment variables, which override the file. Set
+`LENDING_LIBRARY_LOGGING__LEVEL` to change the log level.
+
+After editing [the shared schema](graph/schema.graphql), run
+`mise run generate:graphql` and commit the updated files in `internal/graph`.
+The Go module pins the gqlgen tool and runtime together.
 
 ## Releases
 

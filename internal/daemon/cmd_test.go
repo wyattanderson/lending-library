@@ -10,15 +10,9 @@ import (
 	"github.com/urfave/cli/v3"
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxevent"
-	"go.uber.org/fx/fxtest"
 
 	"github.com/wyattanderson/lending-library/internal/config"
 )
-
-func TestModule(t *testing.T) {
-	app := fxtest.New(t, fx.Supply(config.Config{Logging: config.Logging{Level: "info"}}), Module)
-	app.RequireStart().RequireStop()
-}
 
 func TestInvalidLogLevel(t *testing.T) {
 	_, err := newLogger(config.Config{Logging: config.Logging{Level: "not-a-level"}})

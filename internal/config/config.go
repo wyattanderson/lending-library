@@ -17,7 +17,13 @@ const envPrefix = "LENDING_LIBRARY_"
 
 // Config contains service settings.
 type Config struct {
+	HTTP    HTTP    `koanf:"http"`
 	Logging Logging `koanf:"logging"`
+}
+
+// HTTP configures the HTTP listener.
+type HTTP struct {
+	Listen string `koanf:"listen"`
 }
 
 // Logging configures structured application logs.
@@ -29,6 +35,7 @@ type Logging struct {
 func Flags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: "config", Usage: "path to a YAML configuration file"},
+		&cli.StringFlag{Name: "listen", Usage: "HTTP listen address (host:port)"},
 		&cli.StringFlag{Name: "log-level", Usage: "log level: debug, info, warn, error"},
 	}
 }
@@ -37,7 +44,10 @@ func Flags() []cli.Flag {
 func Load(cmd *cli.Command) (Config, error) {
 	k := koanf.New(".")
 	if err := k.Load(
-		confmap.Provider(map[string]any{"logging.level": "info"}, "."),
+		confmap.Provider(map[string]any{
+			"http.listen":   "127.0.0.1:8080",
+			"logging.level": "info",
+		}, "."),
 		nil,
 	); err != nil {
 		return Config{}, fmt.Errorf("load defaults: %w", err)
@@ -56,9 +66,11 @@ func Load(cmd *cli.Command) (Config, error) {
 	}), nil); err != nil {
 		return Config{}, fmt.Errorf("load environment: %w", err)
 	}
-	if cmd.IsSet("log-level") {
-		if err := k.Set("logging.level", cmd.String("log-level")); err != nil {
-			return Config{}, fmt.Errorf("load flags: %w", err)
+	for flag, key := range map[string]string{"listen": "http.listen", "log-level": "logging.level"} {
+		if cmd.IsSet(flag) {
+			if err := k.Set(key, cmd.String(flag)); err != nil {
+				return Config{}, fmt.Errorf("load flag %s: %w", flag, err)
+			}
 		}
 	}
 	var cfg Config

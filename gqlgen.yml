@@ -1,0 +1,36 @@
+schema:
+  - graph/schema.graphql
+
+exec:
+  filename: internal/graph/generated.go
+  package: graph
+
+model:
+  filename: internal/graph/model/models_gen.go
+  package: model
+
+resolver:
+  layout: follow-schema
+  dir: internal/graph
+  package: graph
+
+omit_resolver_fields: true
+omit_root_models: true
+
+models:
+  Int:
+    model: github.com/99designs/gqlgen/graphql.Int32
+  Equipment:
+    fields:
+      loanHistory:
+        resolver: true
+  Member:
+    fields:
+      activeLoans:
+        resolver: true
+      loanHistory:
+        resolver: true
+  WorkshopOverview:
+    fields:
+      recentActivity:
+        resolver: true

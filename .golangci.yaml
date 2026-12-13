@@ -9,7 +9,18 @@ linters:
     - prealloc
     - revive
     - testifylint
+  exclusions:
+    rules:
+      # gqlgen owns the parameter names and generates panic stubs for new fields.
+      - path: '^internal/graph/.*\.resolvers\.go$'
+        linters: [revive]
+        text: 'unused-parameter:'
+      - path: '^internal/graph/.*\.resolvers\.go$'
+        linters: [perfsprint]
+        source: 'panic\(fmt.Errorf\("not implemented:'
 formatters:
+  exclusions:
+    generated: strict
   enable:
     - gci
     - gofmt

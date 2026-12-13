@@ -19,6 +19,10 @@ description = "Run the daemon (pass flags after --)"
 depends = ["ui:build"]
 run = "go run ./cmd/lending-library serve"
 
+[tasks."generate:graphql"]
+description = "Regenerate the GraphQL server, models, and resolver stubs"
+run = ["go tool gqlgen generate", "golangci-lint fmt internal/graph"]
+
 [tasks.fmt]
 description = "Format Go and UI source"
 depends = ["ui:fmt"]
