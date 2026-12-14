@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/trace/noop"
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxtest"
 
@@ -75,7 +76,7 @@ func TestMissingDatabase(t *testing.T) {
 }
 
 func TestHTTPRoutes(t *testing.T) {
-	mux := newMux()
+	mux := newMux(&store.Store{}, noop.NewTracerProvider())
 	for _, path := range []string{"/healthz", "/playground"} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))

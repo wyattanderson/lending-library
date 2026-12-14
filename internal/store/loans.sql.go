@@ -151,6 +151,130 @@ func (q *Queries) GetLoan(ctx context.Context, id int64) (Loan, error) {
 	return i, err
 }
 
+const historyByEquipmentIDs = `-- name: HistoryByEquipmentIDs :many
+SELECT l.id, l.equipment_id, l.member_id, l.checked_out_at, l.due_at, l.returned_at FROM equipment p
+CROSS JOIN loans l ON l.id IN (
+  SELECT h.id FROM loans h
+  WHERE h.equipment_id = p.id
+    AND (CAST(?1 AS INTEGER) IS NULL OR (h.checked_out_at, h.id) < (CAST(?2 AS INTEGER), ?1))
+  ORDER BY h.checked_out_at DESC, h.id DESC LIMIT ?3
+)
+WHERE p.id IN (/*SLICE:ids*/?)
+ORDER BY l.checked_out_at DESC, l.id DESC
+`
+
+type HistoryByEquipmentIDsParams struct {
+	AfterID   sql.NullInt64
+	AfterTime int64
+	PageSize  int64
+	Ids       []int64
+}
+
+func (q *Queries) HistoryByEquipmentIDs(ctx context.Context, arg HistoryByEquipmentIDsParams) ([]Loan, error) {
+	query := historyByEquipmentIDs
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.AfterID)
+	queryParams = append(queryParams, arg.AfterTime)
+	queryParams = append(queryParams, arg.PageSize)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Loan{}
+	for rows.Next() {
+		var i Loan
+		if err := rows.Scan(
+			&i.ID,
+			&i.EquipmentID,
+			&i.MemberID,
+			&i.CheckedOutAt,
+			&i.DueAt,
+			&i.ReturnedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const historyByMemberIDs = `-- name: HistoryByMemberIDs :many
+SELECT l.id, l.equipment_id, l.member_id, l.checked_out_at, l.due_at, l.returned_at FROM members p
+CROSS JOIN loans l ON l.id IN (
+  SELECT h.id FROM loans h
+  WHERE h.member_id = p.id
+    AND (CAST(?1 AS INTEGER) IS NULL OR (h.checked_out_at, h.id) < (CAST(?2 AS INTEGER), ?1))
+  ORDER BY h.checked_out_at DESC, h.id DESC LIMIT ?3
+)
+WHERE p.id IN (/*SLICE:ids*/?)
+ORDER BY l.checked_out_at DESC, l.id DESC
+`
+
+type HistoryByMemberIDsParams struct {
+	AfterID   sql.NullInt64
+	AfterTime int64
+	PageSize  int64
+	Ids       []int64
+}
+
+func (q *Queries) HistoryByMemberIDs(ctx context.Context, arg HistoryByMemberIDsParams) ([]Loan, error) {
+	query := historyByMemberIDs
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.AfterID)
+	queryParams = append(queryParams, arg.AfterTime)
+	queryParams = append(queryParams, arg.PageSize)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Loan{}
+	for rows.Next() {
+		var i Loan
+		if err := rows.Scan(
+			&i.ID,
+			&i.EquipmentID,
+			&i.MemberID,
+			&i.CheckedOutAt,
+			&i.DueAt,
+			&i.ReturnedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLoans = `-- name: ListLoans :many
 SELECT id, equipment_id, member_id, checked_out_at, due_at, returned_at FROM loans
 WHERE (CAST(?1 AS INTEGER) IS NULL OR equipment_id = ?1)
@@ -201,6 +325,94 @@ func (q *Queries) ListLoans(ctx context.Context, arg ListLoansParams) ([]Loan, e
 			&i.DueAt,
 			&i.ReturnedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const loanCountsByEquipmentIDs = `-- name: LoanCountsByEquipmentIDs :many
+SELECT equipment_id, count(*) AS total FROM loans
+WHERE equipment_id IN (/*SLICE:ids*/?)
+GROUP BY equipment_id
+`
+
+type LoanCountsByEquipmentIDsRow struct {
+	EquipmentID int64
+	Total       int64
+}
+
+func (q *Queries) LoanCountsByEquipmentIDs(ctx context.Context, ids []int64) ([]LoanCountsByEquipmentIDsRow, error) {
+	query := loanCountsByEquipmentIDs
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LoanCountsByEquipmentIDsRow{}
+	for rows.Next() {
+		var i LoanCountsByEquipmentIDsRow
+		if err := rows.Scan(&i.EquipmentID, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const loanCountsByMemberIDs = `-- name: LoanCountsByMemberIDs :many
+SELECT member_id, count(*) AS total FROM loans
+WHERE member_id IN (/*SLICE:ids*/?)
+GROUP BY member_id
+`
+
+type LoanCountsByMemberIDsRow struct {
+	MemberID int64
+	Total    int64
+}
+
+func (q *Queries) LoanCountsByMemberIDs(ctx context.Context, ids []int64) ([]LoanCountsByMemberIDsRow, error) {
+	query := loanCountsByMemberIDs
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LoanCountsByMemberIDsRow{}
+	for rows.Next() {
+		var i LoanCountsByMemberIDsRow
+		if err := rows.Scan(&i.MemberID, &i.Total); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -20,6 +20,7 @@ type Config struct {
 	Database Database `koanf:"database"`
 	HTTP     HTTP     `koanf:"http"`
 	Logging  Logging  `koanf:"logging"`
+	Tracing  bool     `koanf:"tracing"`
 }
 
 // Database identifies the SQLite file managed by Atlas.
@@ -43,6 +44,7 @@ func Flags() []cli.Flag {
 		&cli.StringFlag{Name: "config", Usage: "path to a YAML configuration file"},
 		&cli.StringFlag{Name: "listen", Usage: "HTTP listen address (host:port)"},
 		&cli.StringFlag{Name: "log-level", Usage: "log level: debug, info, warn, error"},
+		&cli.BoolFlag{Name: "trace", Usage: "send traces to the local OTel Desktop Viewer"},
 	}
 }
 
@@ -54,6 +56,7 @@ func Load(cmd *cli.Command) (Config, error) {
 			"database.path": "lending-library.db",
 			"http.listen":   "127.0.0.1:8080",
 			"logging.level": "info",
+			"tracing":       false,
 		}, "."),
 		nil,
 	); err != nil {
@@ -73,9 +76,13 @@ func Load(cmd *cli.Command) (Config, error) {
 	}), nil); err != nil {
 		return Config{}, fmt.Errorf("load environment: %w", err)
 	}
-	for flag, key := range map[string]string{"listen": "http.listen", "log-level": "logging.level"} {
+	for flag, key := range map[string]string{
+		"listen":    "http.listen",
+		"log-level": "logging.level",
+		"trace":     "tracing",
+	} {
 		if cmd.IsSet(flag) {
-			if err := k.Set(key, cmd.String(flag)); err != nil {
+			if err := k.Set(key, cmd.Value(flag)); err != nil {
 				return Config{}, fmt.Errorf("load flag %s: %w", flag, err)
 			}
 		}

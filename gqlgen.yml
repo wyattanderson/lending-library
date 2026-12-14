@@ -21,16 +21,62 @@ models:
   Int:
     model: github.com/99designs/gqlgen/graphql.Int32
   Equipment:
+    extraFields:
+      LocalID:
+        type: int64
+      CategoryID:
+        type: int64
     fields:
+      category:
+        resolver: true
+      availability:
+        resolver: true
+      currentLoan:
+        resolver: true
       loanHistory:
         resolver: true
   Member:
+    extraFields:
+      LocalID:
+        type: int64
     fields:
+      activeLoanCount:
+        resolver: true
       activeLoans:
         resolver: true
       loanHistory:
         resolver: true
+  Loan:
+    extraFields:
+      EquipmentID:
+        type: int64
+      MemberID:
+        type: int64
+    fields:
+      equipment:
+        resolver: true
+      borrower:
+        resolver: true
+  LendingActivity:
+    extraFields:
+      LoanID:
+        type: int64
+    fields:
+      loan:
+        resolver: true
   WorkshopOverview:
     fields:
       recentActivity:
+        resolver: true
+  EquipmentChange:
+    fields:
+      overview:
+        resolver: true
+  LoanChange:
+    fields:
+      overview:
+        resolver: true
+  LoanBecameOverdue:
+    fields:
+      overview:
         resolver: true

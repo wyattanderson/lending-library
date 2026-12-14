@@ -7,7 +7,51 @@ package store
 
 import (
 	"context"
+	"strings"
 )
+
+const activitiesByIDs = `-- name: ActivitiesByIDs :many
+SELECT id, loan_id, kind, occurred_at, due_at FROM lending_activity WHERE id IN (/*SLICE:ids*/?)
+`
+
+func (q *Queries) ActivitiesByIDs(ctx context.Context, ids []int64) ([]LendingActivity, error) {
+	query := activitiesByIDs
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LendingActivity{}
+	for rows.Next() {
+		var i LendingActivity
+		if err := rows.Scan(
+			&i.ID,
+			&i.LoanID,
+			&i.Kind,
+			&i.OccurredAt,
+			&i.DueAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const getActivity = `-- name: GetActivity :one
 SELECT id, loan_id, kind, occurred_at, due_at FROM lending_activity WHERE id = ?
@@ -60,6 +104,31 @@ func (q *Queries) GetOverview(ctx context.Context, asOf int64) (GetOverviewRow, 
 		&i.LoanCount,
 		&i.ActiveLoanCount,
 		&i.OverdueLoanCount,
+	)
+	return i, err
+}
+
+const nextDueLoan = `-- name: NextDueLoan :one
+SELECT id, equipment_id, member_id, checked_out_at, due_at, returned_at FROM loans
+WHERE returned_at IS NULL AND (due_at, id) > (CAST(?1 AS INTEGER), CAST(?2 AS INTEGER))
+ORDER BY due_at, id LIMIT 1
+`
+
+type NextDueLoanParams struct {
+	AfterDue int64
+	AfterID  int64
+}
+
+func (q *Queries) NextDueLoan(ctx context.Context, arg NextDueLoanParams) (Loan, error) {
+	row := q.db.QueryRowContext(ctx, nextDueLoan, arg.AfterDue, arg.AfterID)
+	var i Loan
+	err := row.Scan(
+		&i.ID,
+		&i.EquipmentID,
+		&i.MemberID,
+		&i.CheckedOutAt,
+		&i.DueAt,
+		&i.ReturnedAt,
 	)
 	return i, err
 }

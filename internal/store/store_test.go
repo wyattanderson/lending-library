@@ -9,13 +9,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 func workshop(t *testing.T) *Store {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "workshop.db")
 	require.NoError(t, os.WriteFile(path, nil, 0o600))
-	pool, err := Open(path)
+	pool, err := Open(path, noop.NewTracerProvider())
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, pool.Close()) })
 	files, err := filepath.Glob("migrations/*.sql")

@@ -62,23 +62,19 @@ type CheckOutEquipmentInput struct {
 
 // One physical item. Search matches its name or workshop asset tag.
 type Equipment struct {
-	ID        string             `json:"id"`
-	AssetTag  string             `json:"assetTag"`
-	Name      string             `json:"name"`
-	Category  *Category          `json:"category"`
-	Condition EquipmentCondition `json:"condition"`
-	// Derived from the item's condition and current loan.
-	Availability EquipmentAvailability `json:"availability"`
-	// Present exactly when availability is ON_LOAN, including overdue loans.
-	CurrentLoan *Loan `json:"currentLoan,omitempty"`
+	ID         string             `json:"id"`
+	AssetTag   string             `json:"assetTag"`
+	Name       string             `json:"name"`
+	Condition  EquipmentCondition `json:"condition"`
+	CategoryID int64              `json:"-"`
+	LocalID    int64              `json:"-"`
 }
 
 func (Equipment) IsNode()            {}
 func (this Equipment) GetID() string { return this.ID }
 
 type EquipmentChange struct {
-	Equipment *Equipment        `json:"equipment"`
-	Overview  *WorkshopOverview `json:"overview"`
+	Equipment *Equipment `json:"equipment"`
 }
 
 func (EquipmentChange) IsUpdateEquipmentResult() {}
@@ -140,9 +136,8 @@ type LendingActivity struct {
 	Kind       LendingActivityKind `json:"kind"`
 	OccurredAt time.Time           `json:"occurredAt"`
 	// The due date recorded for this event, preserved across later extensions.
-	DueAt time.Time `json:"dueAt"`
-	// The loan in its current state.
-	Loan *Loan `json:"loan"`
+	DueAt  time.Time `json:"dueAt"`
+	LoanID int64     `json:"-"`
 }
 
 func (LendingActivity) IsNode()            {}
@@ -150,15 +145,15 @@ func (this LendingActivity) GetID() string { return this.ID }
 
 type Loan struct {
 	ID           string     `json:"id"`
-	Equipment    *Equipment `json:"equipment"`
-	Borrower     *Member    `json:"borrower"`
 	CheckedOutAt time.Time  `json:"checkedOutAt"`
 	DueAt        time.Time  `json:"dueAt"`
 	ReturnedAt   *time.Time `json:"returnedAt,omitempty"`
 	// ACTIVE until a return is recorded.
 	Status LoanStatus `json:"status"`
 	// True only while active and past due.
-	IsOverdue bool `json:"isOverdue"`
+	IsOverdue   bool  `json:"isOverdue"`
+	EquipmentID int64 `json:"-"`
+	MemberID    int64 `json:"-"`
 }
 
 func (Loan) IsNode()            {}
@@ -178,17 +173,15 @@ func (this LoanAlreadyReturnedError) GetMessage() string { return this.Message }
 
 // A due time passed without a write. No lending activity was recorded.
 type LoanBecameOverdue struct {
-	Loan     *Loan             `json:"loan"`
-	Overview *WorkshopOverview `json:"overview"`
+	Loan *Loan `json:"loan"`
 }
 
 func (LoanBecameOverdue) IsWorkshopChange() {}
 
 // Select loan.equipment and loan.borrower for their state after the write.
 type LoanChange struct {
-	Loan     *Loan             `json:"loan"`
-	Activity *LendingActivity  `json:"activity"`
-	Overview *WorkshopOverview `json:"overview"`
+	Loan     *Loan            `json:"loan"`
+	Activity *LendingActivity `json:"activity"`
 }
 
 func (LoanChange) IsCheckOutEquipmentResult() {}
@@ -223,11 +216,10 @@ func (LoanLimitReachedError) IsUserError()            {}
 func (this LoanLimitReachedError) GetMessage() string { return this.Message }
 
 type Member struct {
-	ID     string       `json:"id"`
-	Name   string       `json:"name"`
-	Status MemberStatus `json:"status"`
-	// Includes overdue loans, independent of the activeLoans page size.
-	ActiveLoanCount int32 `json:"activeLoanCount"`
+	ID      string       `json:"id"`
+	Name    string       `json:"name"`
+	Status  MemberStatus `json:"status"`
+	LocalID int64        `json:"-"`
 }
 
 func (Member) IsNode()            {}

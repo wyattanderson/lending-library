@@ -62,3 +62,35 @@ SELECT e.condition, m.status,
   (SELECT count(*) FROM loans l WHERE l.member_id = m.id AND l.returned_at IS NULL) AS active_count
 FROM equipment e CROSS JOIN members m
 WHERE e.id = sqlc.arg(equipment_id) AND m.id = sqlc.arg(member_id);
+
+-- name: HistoryByEquipmentIDs :many
+SELECT l.* FROM equipment p
+CROSS JOIN loans l ON l.id IN (
+  SELECT h.id FROM loans h
+  WHERE h.equipment_id = p.id
+    AND (CAST(sqlc.narg(after_id) AS INTEGER) IS NULL OR (h.checked_out_at, h.id) < (CAST(sqlc.arg(after_time) AS INTEGER), sqlc.narg(after_id)))
+  ORDER BY h.checked_out_at DESC, h.id DESC LIMIT sqlc.arg(page_size)
+)
+WHERE p.id IN (sqlc.slice('ids'))
+ORDER BY l.checked_out_at DESC, l.id DESC;
+
+-- name: LoanCountsByEquipmentIDs :many
+SELECT equipment_id, count(*) AS total FROM loans
+WHERE equipment_id IN (sqlc.slice('ids'))
+GROUP BY equipment_id;
+
+-- name: HistoryByMemberIDs :many
+SELECT l.* FROM members p
+CROSS JOIN loans l ON l.id IN (
+  SELECT h.id FROM loans h
+  WHERE h.member_id = p.id
+    AND (CAST(sqlc.narg(after_id) AS INTEGER) IS NULL OR (h.checked_out_at, h.id) < (CAST(sqlc.arg(after_time) AS INTEGER), sqlc.narg(after_id)))
+  ORDER BY h.checked_out_at DESC, h.id DESC LIMIT sqlc.arg(page_size)
+)
+WHERE p.id IN (sqlc.slice('ids'))
+ORDER BY l.checked_out_at DESC, l.id DESC;
+
+-- name: LoanCountsByMemberIDs :many
+SELECT member_id, count(*) AS total FROM loans
+WHERE member_id IN (sqlc.slice('ids'))
+GROUP BY member_id;

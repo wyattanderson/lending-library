@@ -30,6 +30,11 @@ type Config = graphql.Config[ResolverRoot, DirectiveRoot, ComplexityRoot]
 
 type ResolverRoot interface {
 	Equipment() EquipmentResolver
+	EquipmentChange() EquipmentChangeResolver
+	LendingActivity() LendingActivityResolver
+	Loan() LoanResolver
+	LoanBecameOverdue() LoanBecameOverdueResolver
+	LoanChange() LoanChangeResolver
 	Member() MemberResolver
 	Mutation() MutationResolver
 	Query() QueryResolver
@@ -222,9 +227,30 @@ type ComplexityRoot struct {
 // region    ************************** generated!.gotpl **************************
 
 type EquipmentResolver interface {
+	Category(ctx context.Context, obj *model.Equipment) (*model.Category, error)
+
+	Availability(ctx context.Context, obj *model.Equipment) (model.EquipmentAvailability, error)
+	CurrentLoan(ctx context.Context, obj *model.Equipment) (*model.Loan, error)
 	LoanHistory(ctx context.Context, obj *model.Equipment, first int32, after *string) (*model.LoanConnection, error)
 }
+type EquipmentChangeResolver interface {
+	Overview(ctx context.Context, obj *model.EquipmentChange) (*model.WorkshopOverview, error)
+}
+type LendingActivityResolver interface {
+	Loan(ctx context.Context, obj *model.LendingActivity) (*model.Loan, error)
+}
+type LoanResolver interface {
+	Equipment(ctx context.Context, obj *model.Loan) (*model.Equipment, error)
+	Borrower(ctx context.Context, obj *model.Loan) (*model.Member, error)
+}
+type LoanBecameOverdueResolver interface {
+	Overview(ctx context.Context, obj *model.LoanBecameOverdue) (*model.WorkshopOverview, error)
+}
+type LoanChangeResolver interface {
+	Overview(ctx context.Context, obj *model.LoanChange) (*model.WorkshopOverview, error)
+}
 type MemberResolver interface {
+	ActiveLoanCount(ctx context.Context, obj *model.Member) (int32, error)
 	ActiveLoans(ctx context.Context, obj *model.Member, first int32, after *string) (*model.LoanConnection, error)
 	LoanHistory(ctx context.Context, obj *model.Member, first int32, after *string) (*model.LoanConnection, error)
 }
@@ -2206,7 +2232,7 @@ func (ec *executionContext) _Equipment_category(ctx context.Context, field graph
 			return ec.fieldContext_Equipment_category(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Category, nil
+			return ec.Resolvers.Equipment().Category(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.Category) graphql.Marshaler {
@@ -2220,8 +2246,8 @@ func (ec *executionContext) fieldContext_Equipment_category(_ context.Context, f
 	fc = &graphql.FieldContext{
 		Object:     "Equipment",
 		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
+		IsMethod:   true,
+		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_Category(ctx, field)
 		},
@@ -2261,7 +2287,7 @@ func (ec *executionContext) _Equipment_availability(ctx context.Context, field g
 			return ec.fieldContext_Equipment_availability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Availability, nil
+			return ec.Resolvers.Equipment().Availability(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.EquipmentAvailability) graphql.Marshaler {
@@ -2272,7 +2298,7 @@ func (ec *executionContext) _Equipment_availability(ctx context.Context, field g
 	)
 }
 func (ec *executionContext) fieldContext_Equipment_availability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Equipment", field, false, false, "EquipmentAvailability")
+	return graphql.NewScalarFieldContext("Equipment", field, true, true, "EquipmentAvailability")
 }
 
 func (ec *executionContext) _Equipment_currentLoan(ctx context.Context, field graphql.CollectedField, obj *model.Equipment) (ret graphql.Marshaler) {
@@ -2284,7 +2310,7 @@ func (ec *executionContext) _Equipment_currentLoan(ctx context.Context, field gr
 			return ec.fieldContext_Equipment_currentLoan(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.CurrentLoan, nil
+			return ec.Resolvers.Equipment().CurrentLoan(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.Loan) graphql.Marshaler {
@@ -2298,8 +2324,8 @@ func (ec *executionContext) fieldContext_Equipment_currentLoan(_ context.Context
 	fc = &graphql.FieldContext{
 		Object:     "Equipment",
 		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
+		IsMethod:   true,
+		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_Loan(ctx, field)
 		},
@@ -2392,7 +2418,7 @@ func (ec *executionContext) _EquipmentChange_overview(ctx context.Context, field
 			return ec.fieldContext_EquipmentChange_overview(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Overview, nil
+			return ec.Resolvers.EquipmentChange().Overview(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.WorkshopOverview) graphql.Marshaler {
@@ -2406,8 +2432,8 @@ func (ec *executionContext) fieldContext_EquipmentChange_overview(_ context.Cont
 	fc = &graphql.FieldContext{
 		Object:     "EquipmentChange",
 		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
+		IsMethod:   true,
+		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_WorkshopOverview(ctx, field)
 		},
@@ -2791,7 +2817,7 @@ func (ec *executionContext) _LendingActivity_loan(ctx context.Context, field gra
 			return ec.fieldContext_LendingActivity_loan(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Loan, nil
+			return ec.Resolvers.LendingActivity().Loan(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.Loan) graphql.Marshaler {
@@ -2805,8 +2831,8 @@ func (ec *executionContext) fieldContext_LendingActivity_loan(_ context.Context,
 	fc = &graphql.FieldContext{
 		Object:     "LendingActivity",
 		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
+		IsMethod:   true,
+		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_Loan(ctx, field)
 		},
@@ -2846,7 +2872,7 @@ func (ec *executionContext) _Loan_equipment(ctx context.Context, field graphql.C
 			return ec.fieldContext_Loan_equipment(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Equipment, nil
+			return ec.Resolvers.Loan().Equipment(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.Equipment) graphql.Marshaler {
@@ -2860,8 +2886,8 @@ func (ec *executionContext) fieldContext_Loan_equipment(_ context.Context, field
 	fc = &graphql.FieldContext{
 		Object:     "Loan",
 		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
+		IsMethod:   true,
+		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_Equipment(ctx, field)
 		},
@@ -2878,7 +2904,7 @@ func (ec *executionContext) _Loan_borrower(ctx context.Context, field graphql.Co
 			return ec.fieldContext_Loan_borrower(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Borrower, nil
+			return ec.Resolvers.Loan().Borrower(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.Member) graphql.Marshaler {
@@ -2892,8 +2918,8 @@ func (ec *executionContext) fieldContext_Loan_borrower(_ context.Context, field 
 	fc = &graphql.FieldContext{
 		Object:     "Loan",
 		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
+		IsMethod:   true,
+		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_Member(ctx, field)
 		},
@@ -3112,7 +3138,7 @@ func (ec *executionContext) _LoanBecameOverdue_overview(ctx context.Context, fie
 			return ec.fieldContext_LoanBecameOverdue_overview(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Overview, nil
+			return ec.Resolvers.LoanBecameOverdue().Overview(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.WorkshopOverview) graphql.Marshaler {
@@ -3126,8 +3152,8 @@ func (ec *executionContext) fieldContext_LoanBecameOverdue_overview(_ context.Co
 	fc = &graphql.FieldContext{
 		Object:     "LoanBecameOverdue",
 		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
+		IsMethod:   true,
+		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_WorkshopOverview(ctx, field)
 		},
@@ -3208,7 +3234,7 @@ func (ec *executionContext) _LoanChange_overview(ctx context.Context, field grap
 			return ec.fieldContext_LoanChange_overview(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Overview, nil
+			return ec.Resolvers.LoanChange().Overview(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.WorkshopOverview) graphql.Marshaler {
@@ -3222,8 +3248,8 @@ func (ec *executionContext) fieldContext_LoanChange_overview(_ context.Context, 
 	fc = &graphql.FieldContext{
 		Object:     "LoanChange",
 		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
+		IsMethod:   true,
+		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_WorkshopOverview(ctx, field)
 		},
@@ -3529,7 +3555,7 @@ func (ec *executionContext) _Member_activeLoanCount(ctx context.Context, field g
 			return ec.fieldContext_Member_activeLoanCount(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.ActiveLoanCount, nil
+			return ec.Resolvers.Member().ActiveLoanCount(ctx, obj)
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v int32) graphql.Marshaler {
@@ -3540,7 +3566,7 @@ func (ec *executionContext) _Member_activeLoanCount(ctx context.Context, field g
 	)
 }
 func (ec *executionContext) fieldContext_Member_activeLoanCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Member", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("Member", field, true, true, "Int")
 }
 
 func (ec *executionContext) _Member_activeLoans(ctx context.Context, field graphql.CollectedField, obj *model.Member) (ret graphql.Marshaler) {
@@ -6587,25 +6613,28 @@ func (ec *executionContext) _Equipment(ctx context.Context, sel ast.SelectionSet
 				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "category":
-			out.Values[i] = ec._Equipment_category(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				atomic.AddUint32(&out.Invalids, 1)
-			}
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Equipment_category(ctx, field, obj)
+				})
 		case "condition":
 			out.Values[i] = ec._Equipment_condition(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "availability":
-			out.Values[i] = ec._Equipment_availability(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				atomic.AddUint32(&out.Invalids, 1)
-			}
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Equipment_availability(ctx, field, obj)
+				})
 		case "currentLoan":
-			out.Values[i] = ec._Equipment_currentLoan(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				atomic.AddUint32(&out.Invalids, 1)
-			}
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, false,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Equipment_currentLoan(ctx, field, obj)
+				})
 		case "loanHistory":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
 				true, false,
@@ -6643,13 +6672,14 @@ func (ec *executionContext) _EquipmentChange(ctx context.Context, sel ast.Select
 		case "equipment":
 			out.Values[i] = ec._EquipmentChange_equipment(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "overview":
-			out.Values[i] = ec._EquipmentChange_overview(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._EquipmentChange_overview(ctx, field, obj)
+				})
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -6871,28 +6901,29 @@ func (ec *executionContext) _LendingActivity(ctx context.Context, sel ast.Select
 		case "id":
 			out.Values[i] = ec._LendingActivity_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "kind":
 			out.Values[i] = ec._LendingActivity_kind(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "occurredAt":
 			out.Values[i] = ec._LendingActivity_occurredAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "dueAt":
 			out.Values[i] = ec._LendingActivity_dueAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "loan":
-			out.Values[i] = ec._LendingActivity_loan(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._LendingActivity_loan(ctx, field, obj)
+				})
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -6924,42 +6955,44 @@ func (ec *executionContext) _Loan(ctx context.Context, sel ast.SelectionSet, obj
 		case "id":
 			out.Values[i] = ec._Loan_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "equipment":
-			out.Values[i] = ec._Loan_equipment(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Loan_equipment(ctx, field, obj)
+				})
 		case "borrower":
-			out.Values[i] = ec._Loan_borrower(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Loan_borrower(ctx, field, obj)
+				})
 		case "checkedOutAt":
 			out.Values[i] = ec._Loan_checkedOutAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "dueAt":
 			out.Values[i] = ec._Loan_dueAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "returnedAt":
 			out.Values[i] = ec._Loan_returnedAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "status":
 			out.Values[i] = ec._Loan_status(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "isOverdue":
 			out.Values[i] = ec._Loan_isOverdue(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -7030,13 +7063,14 @@ func (ec *executionContext) _LoanBecameOverdue(ctx context.Context, sel ast.Sele
 		case "loan":
 			out.Values[i] = ec._LoanBecameOverdue_loan(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "overview":
-			out.Values[i] = ec._LoanBecameOverdue_overview(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._LoanBecameOverdue_overview(ctx, field, obj)
+				})
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -7068,18 +7102,19 @@ func (ec *executionContext) _LoanChange(ctx context.Context, sel ast.SelectionSe
 		case "loan":
 			out.Values[i] = ec._LoanChange_loan(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "activity":
 			out.Values[i] = ec._LoanChange_activity(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "overview":
-			out.Values[i] = ec._LoanChange_overview(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._LoanChange_overview(ctx, field, obj)
+				})
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -7248,10 +7283,11 @@ func (ec *executionContext) _Member(ctx context.Context, sel ast.SelectionSet, o
 				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "activeLoanCount":
-			out.Values[i] = ec._Member_activeLoanCount(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				atomic.AddUint32(&out.Invalids, 1)
-			}
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Member_activeLoanCount(ctx, field, obj)
+				})
 		case "activeLoans":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
 				true, false,

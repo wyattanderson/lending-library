@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/fx"
 
 	"github.com/wyattanderson/lending-library/internal/config"
@@ -16,12 +17,12 @@ import (
 
 // Module wires the service constructors and lifecycle hooks.
 var Module = fx.Module("daemon",
-	fx.Provide(newLogger, newDatabase, store.NewStore, newMux, newHTTPServer),
+	fx.Provide(newLogger, newTracerProvider, newDatabase, store.NewStore, newMux, newHTTPServer),
 	fx.Invoke(registerDatabase, registerHTTP),
 )
 
-func newDatabase(cfg config.Config) (*sql.DB, error) {
-	return store.Open(cfg.Database.Path)
+func newDatabase(cfg config.Config, tp trace.TracerProvider) (*sql.DB, error) {
+	return store.Open(cfg.Database.Path, tp)
 }
 
 func registerDatabase(lc fx.Lifecycle, pool *sql.DB) {

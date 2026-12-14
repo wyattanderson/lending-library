@@ -30,8 +30,8 @@ mise run check         # build and run routine Go and frontend checks
 
 `mise run run` applies pending Atlas migrations before starting the service.
 The default database is `lending-library.db` in the repo root. Git ignores it
-and its SQLite sidecars. A fresh database is empty. The demo still uses its
-own fixtures and the GraphQL resolvers are still stubs.
+and its SQLite sidecars. A fresh database is empty. The demo uses its own
+fixtures and leaves the SQLite database untouched.
 
 When running the binary directly, run `mise run db:migrate` first. The service
 opens an existing file relative to its working directory. Set
@@ -66,7 +66,7 @@ commit each loan change and its activity together.
 Run `mise run ui:demo` and open the URL printed by Vite. This mode uses MSW
 and GraphQL.js to execute the UI queries against a small in-memory workshop.
 Explore the overview, search equipment, page through members, or filter loans
-and select an item to see loan details. The Go resolvers are still stubs.
+and select an item to see loan details.
 
 The app in [ui/](ui/) uses React 19, React Compiler, strict TypeScript, Vite 8,
 Tailwind CSS 4, and Radix with a shadcn/ui component setup. TanStack Router owns
@@ -89,9 +89,21 @@ or mock data.
 ## HTTP and GraphQL
 
 The service listens on `127.0.0.1:8080`. Open [GraphiQL](http://127.0.0.1:8080/playground)
-and run `{ __schema { queryType { name } } }` to try the `/graphql` endpoint.
-Introspection works while the application resolvers are still stubs.
+and run `{ overview { id equipmentCount memberCount activeLoanCount } }`
+to query SQLite through `/graphql`. Use the IDs returned by GraphQL for
+lookups and mutations. For example, `node(id: "member-1")` looks up member 1.
 `GET /healthz` returns HTTP 200 without calling a resolver.
+
+The [resolvers](internal/graph/schema.resolvers.go) use
+[dataloadgen](https://github.com/vikstrous/dataloadgen) to batch nested
+lookups and reuse rows already read by a query. Each serial mutation and
+subscription event gets a fresh cache. Pass the previous page's `endCursor`
+as `after` with the same filters to continue a connection.
+
+For `subscription { workshopChanged { __typename } }`, POST JSON to
+`/graphql` with `Accept: text/event-stream`. Subscribers see commits made
+through this service instance and loans becoming overdue. A shared timer
+tracks the next due date while clients are connected.
 
 Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to
 `serve --config`, set `LENDING_LIBRARY_HTTP__LISTEN`, or pass `serve --listen`.
@@ -101,6 +113,29 @@ Flags override environment variables, which override the file. Set
 After editing [the shared schema](graph/schema.graphql), run
 `mise run generate:graphql` and commit the updated files in `internal/graph`.
 The Go module pins the gqlgen tool and runtime together.
+
+## Local tracing
+
+Start [OTel Desktop Viewer](https://github.com/CtrlSpice/otel-desktop-viewer)
+and the service in separate terminals.
+
+```sh
+mise run traces         # open the viewer at http://127.0.0.1:8000
+mise run run -- --trace # start the service with tracing enabled
+```
+
+Run `query Inventory { categories { id name } }` in
+[GraphiQL](http://127.0.0.1:8080/playground). In the
+[viewer](http://127.0.0.1:8000), open **Traces** and select a
+`POST /graphql` request for `lending-library`. Expand `query Inventory` to
+see the `Query.categories` resolver and `sqlite ListCategories` call. SQLite
+spans include the SQL statement with placeholders for bound parameters.
+
+Tracing is off by default. You can also enable it with `tracing: true` in YAML
+or `LENDING_LIBRARY_TRACING=true`. The service sends OTLP/HTTP traces only to
+`http://127.0.0.1:4318/v1/traces`. OTLP endpoint environment variables cannot
+redirect them. If the viewer is unavailable, the service drops failed batches
+and continues serving requests.
 
 ## Releases
 

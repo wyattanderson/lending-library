@@ -7,10 +7,47 @@ package graph
 
 import (
 	"context"
-	"fmt"
+	"database/sql"
+	"errors"
+	"strings"
 
 	"github.com/wyattanderson/lending-library/internal/graph/model"
+	"github.com/wyattanderson/lending-library/internal/store"
 )
+
+// Category is the resolver for the category field.
+func (r *equipmentResolver) Category(
+	ctx context.Context,
+	obj *model.Equipment,
+) (*model.Category, error) {
+	return loadersFor(ctx).categories.Load(ctx, obj.CategoryID)
+}
+
+// Availability is the resolver for the availability field.
+func (r *equipmentResolver) Availability(
+	ctx context.Context,
+	obj *model.Equipment,
+) (model.EquipmentAvailability, error) {
+	if obj.Condition == model.EquipmentConditionUnderMaintenance {
+		return model.EquipmentAvailabilityUnderMaintenance, nil
+	}
+	current, err := r.CurrentLoan(ctx, obj)
+	if err != nil {
+		return "", err
+	}
+	if current != nil {
+		return model.EquipmentAvailabilityOnLoan, nil
+	}
+	return model.EquipmentAvailabilityAvailable, nil
+}
+
+// CurrentLoan is the resolver for the currentLoan field.
+func (r *equipmentResolver) CurrentLoan(
+	ctx context.Context,
+	obj *model.Equipment,
+) (*model.Loan, error) {
+	return optional(loadersFor(ctx).current.Load(ctx, obj.LocalID))
+}
 
 // LoanHistory is the resolver for the loanHistory field.
 func (r *equipmentResolver) LoanHistory(
@@ -19,7 +56,54 @@ func (r *equipmentResolver) LoanHistory(
 	first int32,
 	after *string,
 ) (*model.LoanConnection, error) {
-	panic(fmt.Errorf("not implemented: LoanHistory - loanHistory"))
+	return r.history(ctx, false, obj.LocalID, first, after)
+}
+
+// Overview is the resolver for the overview field.
+func (r *equipmentChangeResolver) Overview(
+	ctx context.Context,
+	obj *model.EquipmentChange,
+) (*model.WorkshopOverview, error) {
+	return loadersFor(ctx).overview()
+}
+
+// Loan is the resolver for the loan field.
+func (r *lendingActivityResolver) Loan(
+	ctx context.Context,
+	obj *model.LendingActivity,
+) (*model.Loan, error) {
+	return loadersFor(ctx).loans.Load(ctx, obj.LoanID)
+}
+
+// Equipment is the resolver for the equipment field.
+func (r *loanResolver) Equipment(ctx context.Context, obj *model.Loan) (*model.Equipment, error) {
+	return loadersFor(ctx).equipment.Load(ctx, obj.EquipmentID)
+}
+
+// Borrower is the resolver for the borrower field.
+func (r *loanResolver) Borrower(ctx context.Context, obj *model.Loan) (*model.Member, error) {
+	return loadersFor(ctx).members.Load(ctx, obj.MemberID)
+}
+
+// Overview is the resolver for the overview field.
+func (r *loanBecameOverdueResolver) Overview(
+	ctx context.Context,
+	obj *model.LoanBecameOverdue,
+) (*model.WorkshopOverview, error) {
+	return loadersFor(ctx).overview()
+}
+
+// Overview is the resolver for the overview field.
+func (r *loanChangeResolver) Overview(
+	ctx context.Context,
+	obj *model.LoanChange,
+) (*model.WorkshopOverview, error) {
+	return loadersFor(ctx).overview()
+}
+
+// ActiveLoanCount is the resolver for the activeLoanCount field.
+func (r *memberResolver) ActiveLoanCount(ctx context.Context, obj *model.Member) (int32, error) {
+	return loadersFor(ctx).counts.Load(ctx, obj.LocalID)
 }
 
 // ActiveLoans is the resolver for the activeLoans field.
@@ -29,7 +113,7 @@ func (r *memberResolver) ActiveLoans(
 	first int32,
 	after *string,
 ) (*model.LoanConnection, error) {
-	panic(fmt.Errorf("not implemented: ActiveLoans - activeLoans"))
+	return activeLoans(ctx, obj.LocalID, first, after)
 }
 
 // LoanHistory is the resolver for the loanHistory field.
@@ -39,7 +123,7 @@ func (r *memberResolver) LoanHistory(
 	first int32,
 	after *string,
 ) (*model.LoanConnection, error) {
-	panic(fmt.Errorf("not implemented: LoanHistory - loanHistory"))
+	return r.history(ctx, true, obj.LocalID, first, after)
 }
 
 // CheckOutEquipment is the resolver for the checkOutEquipment field.
@@ -47,7 +131,7 @@ func (r *mutationResolver) CheckOutEquipment(
 	ctx context.Context,
 	input model.CheckOutEquipmentInput,
 ) (model.CheckOutEquipmentResult, error) {
-	panic(fmt.Errorf("not implemented: CheckOutEquipment - checkOutEquipment"))
+	return r.checkOut(ctx, input)
 }
 
 // ReturnLoan is the resolver for the returnLoan field.
@@ -55,7 +139,21 @@ func (r *mutationResolver) ReturnLoan(
 	ctx context.Context,
 	loanID string,
 ) (model.ReturnLoanResult, error) {
-	panic(fmt.Errorf("not implemented: ReturnLoan - returnLoan"))
+	id, ok := localID(loanID, "loan")
+	if !ok {
+		return notFound(loanID), nil
+	}
+	change, err := r.store.ReturnLoan(ctx, id)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return notFound(loanID), nil
+	case errors.Is(err, store.ErrAlreadyReturned):
+		v, loadErr := loadersFor(ctx).loans.Load(ctx, id)
+		return &model.LoanAlreadyReturnedError{Message: err.Error(), Loan: v}, loadErr
+	case err != nil:
+		return nil, err
+	}
+	return r.loanChanged(ctx, change), nil
 }
 
 // ExtendLoan is the resolver for the extendLoan field.
@@ -63,7 +161,23 @@ func (r *mutationResolver) ExtendLoan(
 	ctx context.Context,
 	input model.ExtendLoanInput,
 ) (model.ExtendLoanResult, error) {
-	panic(fmt.Errorf("not implemented: ExtendLoan - extendLoan"))
+	id, ok := localID(input.LoanID, "loan")
+	if !ok {
+		return notFound(input.LoanID), nil
+	}
+	change, err := r.store.ExtendLoan(ctx, id, input.DueAt)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return notFound(input.LoanID), nil
+	case errors.Is(err, store.ErrAlreadyReturned):
+		v, loadErr := loadersFor(ctx).loans.Load(ctx, id)
+		return &model.LoanAlreadyReturnedError{Message: err.Error(), Loan: v}, loadErr
+	case errors.Is(err, store.ErrInvalidDueDate):
+		return invalidDueDate(), nil
+	case err != nil:
+		return nil, err
+	}
+	return r.loanChanged(ctx, change), nil
 }
 
 // UpdateEquipment is the resolver for the updateEquipment field.
@@ -71,7 +185,7 @@ func (r *mutationResolver) UpdateEquipment(
 	ctx context.Context,
 	input model.UpdateEquipmentInput,
 ) (model.UpdateEquipmentResult, error) {
-	panic(fmt.Errorf("not implemented: UpdateEquipment - updateEquipment"))
+	return r.updateEquipment(ctx, input)
 }
 
 // SetMemberStatus is the resolver for the setMemberStatus field.
@@ -80,22 +194,65 @@ func (r *mutationResolver) SetMemberStatus(
 	memberID string,
 	status model.MemberStatus,
 ) (model.SetMemberStatusResult, error) {
-	panic(fmt.Errorf("not implemented: SetMemberStatus - setMemberStatus"))
+	id, ok := localID(memberID, "member")
+	if !ok {
+		return notFound(memberID), nil
+	}
+	row, err := r.store.SetMemberStatus(
+		ctx,
+		store.SetMemberStatusParams{ID: id, Status: string(status)},
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return notFound(memberID), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	change := &model.MemberChange{Member: member(row)}
+	loadersFor(ctx).members.Prime(id, change.Member)
+	r.changes.publish(change)
+	return change, nil
 }
 
 // Node is the resolver for the node field.
 func (r *queryResolver) Node(ctx context.Context, id string) (model.Node, error) {
-	panic(fmt.Errorf("not implemented: Node - node"))
+	if id == workshopID {
+		return loadersFor(ctx).overview()
+	}
+	kind, _, _ := strings.Cut(id, "-")
+	switch kind {
+	case "member":
+		return r.Member(ctx, id)
+	case "equipment":
+		return r.EquipmentItem(ctx, id)
+	case "loan":
+		return r.Loan(ctx, id)
+	case "category":
+		return lookup(ctx, loadersFor(ctx).categories, kind, id)
+	case "event":
+		return lookup(ctx, loadersFor(ctx).activities, kind, id)
+	default:
+		return nil, nil
+	}
 }
 
 // Overview is the resolver for the overview field.
 func (r *queryResolver) Overview(ctx context.Context) (*model.WorkshopOverview, error) {
-	panic(fmt.Errorf("not implemented: Overview - overview"))
+	return loadersFor(ctx).overview()
 }
 
 // Categories is the resolver for the categories field.
 func (r *queryResolver) Categories(ctx context.Context) ([]*model.Category, error) {
-	panic(fmt.Errorf("not implemented: Categories - categories"))
+	rows, err := r.store.ListCategories(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]*model.Category, len(rows))
+	for i, row := range rows {
+		result[i] = category(row)
+		loadersFor(ctx).categories.Prime(row.ID, result[i])
+	}
+	return result, nil
 }
 
 // Equipment is the resolver for the equipment field.
@@ -107,12 +264,12 @@ func (r *queryResolver) Equipment(
 	first int32,
 	after *string,
 ) (*model.EquipmentConnection, error) {
-	panic(fmt.Errorf("not implemented: Equipment - equipment"))
+	return r.listEquipment(ctx, search, categoryID, availability, first, after)
 }
 
 // EquipmentItem is the resolver for the equipmentItem field.
 func (r *queryResolver) EquipmentItem(ctx context.Context, id string) (*model.Equipment, error) {
-	panic(fmt.Errorf("not implemented: EquipmentItem - equipmentItem"))
+	return lookup(ctx, loadersFor(ctx).equipment, "equipment", id)
 }
 
 // Members is the resolver for the members field.
@@ -121,12 +278,12 @@ func (r *queryResolver) Members(
 	first int32,
 	after *string,
 ) (*model.MemberConnection, error) {
-	panic(fmt.Errorf("not implemented: Members - members"))
+	return r.listMembers(ctx, first, after)
 }
 
 // Member is the resolver for the member field.
 func (r *queryResolver) Member(ctx context.Context, id string) (*model.Member, error) {
-	panic(fmt.Errorf("not implemented: Member - member"))
+	return lookup(ctx, loadersFor(ctx).members, "member", id)
 }
 
 // Loans is the resolver for the loans field.
@@ -136,19 +293,19 @@ func (r *queryResolver) Loans(
 	first int32,
 	after *string,
 ) (*model.LoanConnection, error) {
-	panic(fmt.Errorf("not implemented: Loans - loans"))
+	return r.listLoans(ctx, filter, first, after)
 }
 
 // Loan is the resolver for the loan field.
 func (r *queryResolver) Loan(ctx context.Context, id string) (*model.Loan, error) {
-	panic(fmt.Errorf("not implemented: Loan - loan"))
+	return lookup(ctx, loadersFor(ctx).loans, "loan", id)
 }
 
 // WorkshopChanged is the resolver for the workshopChanged field.
 func (r *subscriptionResolver) WorkshopChanged(
 	ctx context.Context,
 ) (<-chan model.WorkshopChange, error) {
-	panic(fmt.Errorf("not implemented: WorkshopChanged - workshopChanged"))
+	return r.changes.subscribe(ctx, r.store), nil
 }
 
 // RecentActivity is the resolver for the recentActivity field.
@@ -157,11 +314,40 @@ func (r *workshopOverviewResolver) RecentActivity(
 	obj *model.WorkshopOverview,
 	limit int32,
 ) ([]*model.LendingActivity, error) {
-	panic(fmt.Errorf("not implemented: RecentActivity - recentActivity"))
+	if limit < 0 {
+		return nil, errors.New("limit must be non-negative")
+	}
+	rows, err := r.store.RecentActivity(ctx, int64(limit))
+	if err != nil {
+		return nil, err
+	}
+	result := make([]*model.LendingActivity, len(rows))
+	for i, row := range rows {
+		result[i] = activity(row)
+		loadersFor(ctx).activities.Prime(row.ID, result[i])
+	}
+	return result, nil
 }
 
 // Equipment returns EquipmentResolver implementation.
 func (r *Resolver) Equipment() EquipmentResolver { return &equipmentResolver{r} }
+
+// EquipmentChange returns EquipmentChangeResolver implementation.
+func (r *Resolver) EquipmentChange() EquipmentChangeResolver { return &equipmentChangeResolver{r} }
+
+// LendingActivity returns LendingActivityResolver implementation.
+func (r *Resolver) LendingActivity() LendingActivityResolver { return &lendingActivityResolver{r} }
+
+// Loan returns LoanResolver implementation.
+func (r *Resolver) Loan() LoanResolver { return &loanResolver{r} }
+
+// LoanBecameOverdue returns LoanBecameOverdueResolver implementation.
+func (r *Resolver) LoanBecameOverdue() LoanBecameOverdueResolver {
+	return &loanBecameOverdueResolver{r}
+}
+
+// LoanChange returns LoanChangeResolver implementation.
+func (r *Resolver) LoanChange() LoanChangeResolver { return &loanChangeResolver{r} }
 
 // Member returns MemberResolver implementation.
 func (r *Resolver) Member() MemberResolver { return &memberResolver{r} }
@@ -179,10 +365,15 @@ func (r *Resolver) Subscription() SubscriptionResolver { return &subscriptionRes
 func (r *Resolver) WorkshopOverview() WorkshopOverviewResolver { return &workshopOverviewResolver{r} }
 
 type (
-	equipmentResolver        struct{ *Resolver }
-	memberResolver           struct{ *Resolver }
-	mutationResolver         struct{ *Resolver }
-	queryResolver            struct{ *Resolver }
-	subscriptionResolver     struct{ *Resolver }
-	workshopOverviewResolver struct{ *Resolver }
+	equipmentResolver         struct{ *Resolver }
+	equipmentChangeResolver   struct{ *Resolver }
+	lendingActivityResolver   struct{ *Resolver }
+	loanResolver              struct{ *Resolver }
+	loanBecameOverdueResolver struct{ *Resolver }
+	loanChangeResolver        struct{ *Resolver }
+	memberResolver            struct{ *Resolver }
+	mutationResolver          struct{ *Resolver }
+	queryResolver             struct{ *Resolver }
+	subscriptionResolver      struct{ *Resolver }
+	workshopOverviewResolver  struct{ *Resolver }
 )

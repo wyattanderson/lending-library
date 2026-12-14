@@ -7,6 +7,9 @@ import (
 	"time"
 )
 
+// LoanLimit is the maximum number of active loans per member.
+const LoanLimit = 5
+
 // Lending rejections are distinct from missing rows (sql.ErrNoRows).
 var (
 	ErrOnLoan           = errors.New("equipment already on loan")
@@ -44,7 +47,7 @@ func (s *Store) CheckOut(
 			return Loan{}, ErrUnderMaintenance
 		case state.Status == "SUSPENDED":
 			return Loan{}, ErrMemberSuspended
-		case state.ActiveCount >= 5:
+		case state.ActiveCount >= LoanLimit:
 			return Loan{}, ErrLoanLimit
 		case dueAt.UnixMicro() <= now:
 			return Loan{}, ErrInvalidDueDate

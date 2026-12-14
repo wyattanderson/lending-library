@@ -21,6 +21,11 @@ description = "Run the daemon (pass flags after --)"
 depends = ["ui:build", "db:migrate"]
 run = "go run ./cmd/lending-library serve"
 
+[tasks.traces]
+description = "View local OpenTelemetry traces at http://127.0.0.1:8000"
+tools = { "github:CtrlSpice/otel-desktop-viewer" = "0.9.1" }
+run = "otel-desktop-viewer --host 127.0.0.1"
+
 [tasks."db:diff"]
 description = "Generate an Atlas migration from the workshop schema"
 run = "EDITOR=./internal/store/format-migration.sh atlas migrate diff --env local --edit"

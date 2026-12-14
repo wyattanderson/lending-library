@@ -13,7 +13,7 @@ import (
 
 func TestLoadPrecedence(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	contents := "logging:\n  level: warn\nhttp:\n  listen: localhost:9000\ndatabase:\n  path: file.db\n"
+	contents := "logging:\n  level: warn\nhttp:\n  listen: localhost:9000\ndatabase:\n  path: file.db\ntracing: true\n"
 	require.NoError(t, os.WriteFile(path, []byte(contents), 0o600))
 
 	tests := []struct {
@@ -22,9 +22,11 @@ func TestLoadPrecedence(t *testing.T) {
 		environment  string
 		listenEnv    string
 		databaseEnv  string
+		tracingEnv   string
 		want         string
 		wantListen   string
 		wantDatabase string
+		wantTracing  bool
 	}{
 		{
 			name:         "defaults",
@@ -38,6 +40,7 @@ func TestLoadPrecedence(t *testing.T) {
 			want:         "warn",
 			wantListen:   "localhost:9000",
 			wantDatabase: "file.db",
+			wantTracing:  true,
 		},
 		{
 			name:         "environment",
@@ -45,16 +48,27 @@ func TestLoadPrecedence(t *testing.T) {
 			environment:  "error",
 			listenEnv:    "localhost:9001",
 			databaseEnv:  "env.db",
+			tracingEnv:   "false",
 			want:         "error",
 			wantListen:   "localhost:9001",
 			wantDatabase: "env.db",
 		},
 		{
-			name:         "flag",
-			args:         []string{"--config", path, "--log-level", "debug", "--listen", ":9002"},
+			name: "flag",
+			args: []string{
+				"--config",
+				path,
+				"--log-level",
+				"debug",
+				"--listen",
+				":9002",
+				"--trace",
+			},
 			environment:  "error",
 			listenEnv:    "localhost:9001",
+			tracingEnv:   "false",
 			want:         "debug",
+			wantTracing:  true,
 			wantListen:   ":9002",
 			wantDatabase: "file.db",
 		},
@@ -74,6 +88,7 @@ func TestLoadPrecedence(t *testing.T) {
 				"LOGGING__LEVEL": tt.environment,
 				"HTTP__LISTEN":   tt.listenEnv,
 				"DATABASE__PATH": tt.databaseEnv,
+				"TRACING":        tt.tracingEnv,
 			} {
 				t.Setenv(envPrefix+key, value)
 				if value == "" {
@@ -93,6 +108,7 @@ func TestLoadPrecedence(t *testing.T) {
 			assert.Equal(t, tt.want, got.Logging.Level)
 			assert.Equal(t, tt.wantListen, got.HTTP.Listen)
 			assert.Equal(t, tt.wantDatabase, got.Database.Path)
+			assert.Equal(t, tt.wantTracing, got.Tracing)
 		})
 	}
 }

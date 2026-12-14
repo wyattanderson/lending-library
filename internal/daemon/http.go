@@ -10,26 +10,38 @@ import (
 	"time"
 
 	"github.com/99designs/gqlgen/graphql/playground"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/propagation"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/fx"
 
 	"github.com/wyattanderson/lending-library/internal/config"
 	"github.com/wyattanderson/lending-library/internal/graph"
+	"github.com/wyattanderson/lending-library/internal/store"
 	"github.com/wyattanderson/lending-library/ui"
 )
 
-func newMux() *http.ServeMux {
+func newMux(s *store.Store, tp trace.TracerProvider) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", frontend(ui.Assets))
-	mux.Handle("/graphql", http.MaxBytesHandler(graph.NewHandler(), 1<<20))
+	mux.Handle("/graphql", http.MaxBytesHandler(graph.NewHandler(s, tp), 1<<20))
 	mux.Handle("GET /playground", playground.Handler("Lending Library", "/graphql"))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	return mux
+	return otelhttp.NewHandler(mux, "http",
+		otelhttp.WithTracerProvider(tp),
+		otelhttp.WithPropagators(propagation.TraceContext{}),
+		// GET /graphql can carry the entire document and variables in the URL.
+		otelhttp.WithSpanOptions(trace.WithAttributes(semconv.URLQuery("[redacted]"))),
+	)
 }
 
-func newHTTPServer(cfg config.Config, mux *http.ServeMux, logger *slog.Logger) *http.Server {
-	return &http.Server{
+func newHTTPServer(cfg config.Config, mux http.Handler, logger *slog.Logger) *http.Server {
+	ctx, cancel := context.WithCancel(context.Background())
+	server := &http.Server{
+		BaseContext:       func(net.Listener) context.Context { return ctx },
 		Addr:              cfg.HTTP.Listen,
 		Handler:           mux,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
@@ -37,6 +49,9 @@ func newHTTPServer(cfg config.Config, mux *http.ServeMux, logger *slog.Logger) *
 		ReadTimeout:       15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
+	// Let open subscription streams finish during graceful shutdown.
+	server.RegisterOnShutdown(cancel)
+	return server
 }
 
 func registerHTTP(
