@@ -10,37 +10,96 @@ const date = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
+type LoanView = "loans" | "active" | "history";
+
+const emptyMessage = {
+  loans: "No matching loans.",
+  active: "No active loans.",
+  history: "No borrowing history.",
+};
+
 export function LoanTable({
   edges,
+  view = "loans",
 }: {
   edges: readonly { node: LoanTable_loan$key & { id: string } }[];
+  view?: LoanView;
 }) {
   if (!edges.length)
     return (
-      <p className="border-t p-6 text-muted-foreground">No matching loans.</p>
+      <p className="border-t p-6 text-muted-foreground">{emptyMessage[view]}</p>
     );
   return (
     <table className="data-table">
-      <thead>
-        <tr>
-          <th>Equipment</th>
-          <th className="hidden sm:table-cell">Borrower</th>
-          <th>Due date</th>
-          <th className="w-8">
-            <span className="sr-only">Details</span>
-          </th>
-        </tr>
-      </thead>
+      <LoanTableHead view={view} />
       <tbody>
         {edges.map(({ node }) => (
-          <LoanRow key={node.id} loan={node} />
+          <LoanRow key={node.id} loan={node} view={view} />
         ))}
       </tbody>
     </table>
   );
 }
 
-function LoanRow({ loan }: { loan: LoanTable_loan$key }) {
+function LoanTableHead({ view }: { view: LoanView }) {
+  return (
+    <thead>
+      <tr>
+        <th>Equipment</th>
+        {view !== "active" && (
+          <th className="hidden sm:table-cell">
+            {view === "history" ? "Checked out" : "Borrower"}
+          </th>
+        )}
+        <th>{view === "history" ? "Returned" : "Due date"}</th>
+        <th className="w-8">
+          <span className="sr-only">Details</span>
+        </th>
+      </tr>
+    </thead>
+  );
+}
+
+export function LoanTableSkeleton({
+  view,
+  rows,
+}: {
+  view: "active" | "history";
+  rows: number;
+}) {
+  if (rows === 0)
+    return (
+      <div className="border-t p-6" aria-hidden>
+        <div className="my-1.5 h-3 w-32 rounded bg-border motion-safe:animate-pulse" />
+      </div>
+    );
+  return (
+    <table aria-hidden className="data-table">
+      <LoanTableHead view={view} />
+      <tbody className="motion-safe:animate-pulse">
+        {Array.from({ length: rows }, (_, index) => (
+          <tr key={index}>
+            <td>
+              <div className="my-1 h-3 w-28 max-w-full rounded bg-border" />
+              <div className="mt-2 mb-1 h-2 w-14 rounded bg-border" />
+            </td>
+            {view === "history" && (
+              <td className="hidden sm:table-cell">
+                <div className="h-3 w-20 rounded bg-border" />
+              </td>
+            )}
+            <td>
+              <div className="h-3 w-16 rounded bg-border" />
+            </td>
+            <td />
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function LoanRow({ loan, view }: { loan: LoanTable_loan$key; view: LoanView }) {
   const { equipment, borrower, checkedOutAt, dueAt, isOverdue, returnedAt } =
     useFragment(
       graphql`
@@ -61,6 +120,9 @@ function LoanRow({ loan }: { loan: LoanTable_loan$key }) {
       loan,
     );
   const due = date.format(new Date(dueAt));
+  const checkedOut = (
+    <time dateTime={checkedOutAt}>{date.format(new Date(checkedOutAt))}</time>
+  );
   return (
     <tr className="relative hover:bg-muted/60">
       <td>
@@ -81,7 +143,7 @@ function LoanRow({ loan }: { loan: LoanTable_loan$key }) {
                 <dt>Borrower</dt>
                 <dd>{borrower.name}</dd>
                 <dt>Checked out</dt>
-                <dd>{date.format(new Date(checkedOutAt))}</dd>
+                <dd>{checkedOut}</dd>
                 <dt>Due date</dt>
                 <dd>{due}</dd>
                 <dt>Status</dt>
@@ -106,26 +168,60 @@ function LoanRow({ loan }: { loan: LoanTable_loan$key }) {
           </Dialog.Portal>
         </Dialog.Root>
         <span className="block text-xs mt-1 text-muted-foreground">
-          <span className="hidden sm:inline">{equipment.assetTag}</span>
-          <span className="sm:hidden">{borrower.name}</span>
+          <span className={view === "loans" ? "hidden sm:inline" : undefined}>
+            {equipment.assetTag}
+          </span>
+          {view === "loans" && (
+            <span className="sm:hidden">{borrower.name}</span>
+          )}
+          {view === "history" && (
+            <span className="block mt-1 sm:hidden">Out {checkedOut}</span>
+          )}
         </span>
       </td>
-      <td className="hidden sm:table-cell">{borrower.name}</td>
-      <td>
-        <time
-          dateTime={dueAt}
-          className={
-            isOverdue
-              ? "rounded-md bg-[#fff0e9] px-2 py-1 text-xs font-semibold text-destructive whitespace-nowrap"
-              : "text-xs"
-          }
-        >
-          {due}
-        </time>
-        {returnedAt && (
-          <span className="block text-xs text-muted-foreground">Returned</span>
-        )}
-      </td>
+      {view !== "active" && (
+        <td className="hidden sm:table-cell">
+          {view === "history" ? checkedOut : borrower.name}
+        </td>
+      )}
+      {view === "history" ? (
+        <td>
+          {returnedAt ? (
+            <time dateTime={returnedAt}>
+              {date.format(new Date(returnedAt))}
+            </time>
+          ) : (
+            <span
+              className={`rounded-md px-2 py-1 text-xs font-semibold ${isOverdue ? "bg-[#fff0e9] text-destructive" : "bg-[#faedc9] text-[#84580b]"}`}
+            >
+              {isOverdue ? "Overdue" : "On loan"}
+            </span>
+          )}
+        </td>
+      ) : (
+        <td>
+          <time
+            dateTime={dueAt}
+            className={
+              isOverdue
+                ? "rounded-md bg-[#fff0e9] px-2 py-1 text-xs font-semibold text-destructive whitespace-nowrap"
+                : "text-xs"
+            }
+          >
+            {due}
+          </time>
+          {view === "active" && isOverdue && (
+            <span className="mt-1 block px-2 text-xs font-medium text-destructive">
+              Overdue
+            </span>
+          )}
+          {returnedAt && (
+            <span className="block text-xs text-muted-foreground">
+              Returned
+            </span>
+          )}
+        </td>
+      )}
       <td>
         <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
       </td>

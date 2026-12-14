@@ -2,6 +2,7 @@ import {
   Environment,
   Network,
   RecordSource,
+  ROOT_ID,
   Store,
   type FetchFunction,
 } from "relay-runtime";
@@ -25,5 +26,20 @@ export function createEnvironment() {
   return new Environment({
     network: Network.create(fetchGraphQL),
     store: new Store(new RecordSource()),
+    missingFieldHandlers: [
+      {
+        kind: "linked",
+        // Directory results populate Member records but not Query.member(id).
+        handle(field, parent, { id }, store) {
+          if (
+            parent?.getDataID() === ROOT_ID &&
+            field.name === "member" &&
+            typeof id === "string" &&
+            store.get(id)?.getType() === "Member"
+          )
+            return id;
+        },
+      },
+    ],
   });
 }

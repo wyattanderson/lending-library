@@ -73,28 +73,40 @@ function workshop() {
     availability: i === 14 ? "UNDER_MAINTENANCE" : "AVAILABLE",
   }));
   // Checkout age and due date, in days relative to the start of the demo.
-  const loans = [1, 2, 3, 5, 7, -7, -4, -3, -2, -1]
-    .map((late, i) => {
-      const returnedAt =
-        i === 6 ? minutesAgo(28) : i === 9 ? minutesAgo(210) : null;
-      if (!returnedAt) {
-        members[i].activeLoanCount++;
-        equipment[i].availability = "ON_LOAN";
-      }
-      return {
-        id: `loan-${i}`,
-        equipment: equipment[i],
-        borrower: members[i],
-        checkedOutAt: minutesAgo(
-          i === 5 ? 12 : i === 8 ? 135 : (7 + late) * day,
-        ),
-        dueAt: minutesAgo(late * day),
-        returnedAt,
-        isOverdue: late > 0,
-        status: returnedAt ? "RETURNED" : "ACTIVE",
-      };
-    })
-    .sort((a, b) => b.checkedOutAt.localeCompare(a.checkedOutAt));
+  const loans = [1, 2, 3, 5, 7, -7, -4, -3, -2, -1].map((late, i) => {
+    const returnedAt =
+      i === 6 ? minutesAgo(28) : i === 9 ? minutesAgo(210) : null;
+    if (!returnedAt) {
+      members[i].activeLoanCount++;
+      equipment[i].availability = "ON_LOAN";
+    }
+    return {
+      id: `loan-${i}`,
+      equipment: equipment[i],
+      borrower: members[i],
+      checkedOutAt: minutesAgo(i === 5 ? 12 : i === 8 ? 135 : (7 + late) * day),
+      dueAt: minutesAgo(late * day),
+      returnedAt,
+      isOverdue: late > 0,
+      status: returnedAt ? "RETURNED" : "ACTIVE",
+    };
+  });
+  // Give one member enough older returns to page through their history.
+  const pastLoans = equipment.slice(-11).map((item, i) => {
+    const age = (i + 1) * 21;
+    return {
+      id: `past-loan-${i}`,
+      equipment: item,
+      borrower: members[0],
+      checkedOutAt: minutesAgo(age * day),
+      dueAt: minutesAgo((age - 7) * day),
+      returnedAt: minutesAgo((age - 4) * day),
+      isOverdue: false,
+      status: "RETURNED",
+    };
+  });
+  loans.push(...pastLoans);
+  loans.sort((a, b) => b.checkedOutAt.localeCompare(a.checkedOutAt));
   const activity = [
     [5, "CHECKED_OUT", 12],
     [6, "RETURNED", 28],
@@ -126,6 +138,20 @@ function workshop() {
         ),
         args,
       ),
+    member: ({ id }: { id: string }) => {
+      const member = members.find((item) => item.id === id);
+      if (!member) return null;
+      const history = loans.filter((loan) => loan.borrower.id === id);
+      return {
+        ...member,
+        activeLoans: (args: { first: number }) =>
+          connection(
+            history.filter((loan) => !loan.returnedAt),
+            args,
+          ),
+        loanHistory: (args: { first: number }) => connection(history, args),
+      };
+    },
     members: (args: { first: number }) =>
       connection(
         members.sort((a, b) => a.name.localeCompare(b.name)),

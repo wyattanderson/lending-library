@@ -38,7 +38,7 @@ function Layout() {
               <Link
                 key={to}
                 to={to}
-                activeOptions={{ exact: true, includeSearch: false }}
+                activeOptions={{ exact: to === "/", includeSearch: false }}
                 className="flex items-center gap-2 border-b-[3px] border-transparent pt-1 h-12 lg:h-18 text-sm font-medium text-white/75 hover:text-white aria-[current=page]:text-white aria-[current=page]:border-[#ffc759]"
               >
                 <Icon className="hidden sm:block size-[17px]" />

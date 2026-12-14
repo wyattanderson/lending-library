@@ -40,3 +40,53 @@ test("search equipment and page through members on mobile", async ({
   await page.goBack();
   await expect(page.getByRole("row")).toHaveCount(11);
 });
+
+test("open a member and page through their full borrowing history", async ({
+  page,
+}) => {
+  await page.goto("/members");
+  await page.getByRole("link", { name: "Marcus Chen" }).click();
+  await expect(page).toHaveURL(/\/members\/member-0$/);
+  await expect(
+    page.getByRole("heading", { name: "Marcus Chen" }),
+  ).toBeVisible();
+  await expect(page.getByText("Member ID · member-0")).toBeVisible();
+  await expect(page.getByText("Active", { exact: true })).toBeVisible();
+
+  const active = page.getByRole("region", { name: "Active loans" });
+  const history = page.getByRole("region", { name: "Borrowing history" });
+  await expect(active.getByRole("row")).toHaveCount(2);
+  await expect(active.getByText("Overdue")).toBeVisible();
+  await expect(history.getByText("Cordless drill")).toBeVisible();
+  await history.getByRole("button", { name: "Angle grinder" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Returned");
+  await page.keyboard.press("Escape");
+  await history.getByRole("button", { name: "Next page" }).click();
+  await expect(history.getByText("Toolbox")).toBeVisible();
+  await expect(active.getByText("Cordless drill")).toBeVisible();
+  await page.reload();
+  await expect(history.getByRole("row")).toHaveCount(3);
+  await history.getByRole("button", { name: "First page" }).click();
+  await expect(history.getByRole("row")).toHaveCount(11);
+});
+
+test("show empty and missing member records and keep the directory page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 810 });
+  await page.goto("/members");
+  await page.getByRole("link", { name: "Nina Brooks" }).click();
+  await expect(page.getByText("Suspended", { exact: true })).toBeVisible();
+  await expect(page.getByText("No active loans.")).toBeVisible();
+  await expect(page.getByText("No borrowing history.")).toBeVisible();
+  await page.getByRole("link", { name: "Back to members" }).click();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("link", { name: "Theo Park" }).click();
+  await expect(page.getByText("On loan")).toBeVisible();
+  await page.getByRole("link", { name: "Back to members" }).click();
+  await expect(page.getByRole("row")).toHaveCount(3);
+  await page.goto("/members/missing");
+  await expect(
+    page.getByRole("heading", { name: "Member not found" }),
+  ).toBeVisible();
+});

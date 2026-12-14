@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import {
   PaginatedTable,
@@ -51,14 +52,32 @@ function Members() {
               <th>Member</th>
               <th>Status</th>
               <th>Active loans</th>
+              <th className="w-8">
+                <span className="sr-only">Details</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {members.edges.map(({ node }) => (
-              <tr key={node.id}>
-                <td className="font-semibold">{node.name}</td>
+              <tr key={node.id} className="relative hover:bg-muted/60">
+                <td>
+                  <Link
+                    to="/members/$memberId"
+                    params={{ memberId: node.id }}
+                    search={{ membersAfter: after }}
+                    className="font-semibold after:absolute after:inset-0 hover:underline"
+                  >
+                    {node.name}
+                  </Link>
+                </td>
                 <td className="capitalize">{node.status.toLowerCase()}</td>
                 <td>{node.activeLoanCount}</td>
+                <td>
+                  <ChevronRight
+                    aria-hidden
+                    className="size-4 text-muted-foreground"
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
