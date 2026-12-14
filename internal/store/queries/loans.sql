@@ -15,22 +15,22 @@ ORDER BY member_id, checked_out_at DESC, id DESC;
 
 -- name: ListLoans :many
 SELECT * FROM loans
-WHERE (CAST(sqlc.narg(equipment_id) AS INTEGER) IS NULL OR equipment_id = sqlc.narg(equipment_id))
-  AND (CAST(sqlc.narg(member_id) AS INTEGER) IS NULL OR member_id = sqlc.narg(member_id))
+WHERE (CAST(sqlc.narg(equipment_id) AS equipment_id_blob) IS NULL OR equipment_id = sqlc.narg(equipment_id))
+  AND (CAST(sqlc.narg(member_id) AS member_id_blob) IS NULL OR member_id = sqlc.narg(member_id))
   AND CASE CAST(sqlc.arg(loan_filter) AS TEXT)
     WHEN 'ALL' THEN true
     WHEN 'ACTIVE' THEN returned_at IS NULL
     WHEN 'RETURNED' THEN returned_at IS NOT NULL
     WHEN 'OVERDUE' THEN returned_at IS NULL AND due_at < sqlc.arg(as_of)
   END
-  AND (CAST(sqlc.narg(after_id) AS INTEGER) IS NULL OR (checked_out_at, id) < (CAST(sqlc.arg(after_time) AS INTEGER), sqlc.narg(after_id)))
+  AND (CAST(sqlc.narg(after_id) AS loan_id_blob) IS NULL OR (checked_out_at, id) < (CAST(sqlc.arg(after_time) AS INTEGER), sqlc.narg(after_id)))
 ORDER BY checked_out_at DESC, id DESC
 LIMIT sqlc.arg(page_size);
 
 -- name: CountLoans :one
 SELECT count(*) FROM loans
-WHERE (CAST(sqlc.narg(equipment_id) AS INTEGER) IS NULL OR equipment_id = sqlc.narg(equipment_id))
-  AND (CAST(sqlc.narg(member_id) AS INTEGER) IS NULL OR member_id = sqlc.narg(member_id))
+WHERE (CAST(sqlc.narg(equipment_id) AS equipment_id_blob) IS NULL OR equipment_id = sqlc.narg(equipment_id))
+  AND (CAST(sqlc.narg(member_id) AS member_id_blob) IS NULL OR member_id = sqlc.narg(member_id))
   AND CASE CAST(sqlc.arg(loan_filter) AS TEXT)
     WHEN 'ALL' THEN true
     WHEN 'ACTIVE' THEN returned_at IS NULL
@@ -39,8 +39,8 @@ WHERE (CAST(sqlc.narg(equipment_id) AS INTEGER) IS NULL OR equipment_id = sqlc.n
   END;
 
 -- name: insertLoan :one
-INSERT INTO loans (equipment_id, member_id, checked_out_at, due_at)
-VALUES (?, ?, ?, ?)
+INSERT INTO loans (id, equipment_id, member_id, checked_out_at, due_at)
+VALUES (?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: returnLoan :one
@@ -52,8 +52,8 @@ WHERE id = sqlc.arg(id) AND returned_at IS NULL AND due_at < sqlc.arg(due_at)
 RETURNING *;
 
 -- name: insertActivity :one
-INSERT INTO lending_activity (loan_id, kind, occurred_at, due_at)
-VALUES (?, ?, ?, ?)
+INSERT INTO lending_activity (id, loan_id, kind, occurred_at, due_at)
+VALUES (?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: checkoutState :one
@@ -68,7 +68,7 @@ SELECT l.* FROM equipment p
 CROSS JOIN loans l ON l.id IN (
   SELECT h.id FROM loans h
   WHERE h.equipment_id = p.id
-    AND (CAST(sqlc.narg(after_id) AS INTEGER) IS NULL OR (h.checked_out_at, h.id) < (CAST(sqlc.arg(after_time) AS INTEGER), sqlc.narg(after_id)))
+    AND (CAST(sqlc.narg(after_id) AS loan_id_blob) IS NULL OR (h.checked_out_at, h.id) < (CAST(sqlc.arg(after_time) AS INTEGER), sqlc.narg(after_id)))
   ORDER BY h.checked_out_at DESC, h.id DESC LIMIT sqlc.arg(page_size)
 )
 WHERE p.id IN (sqlc.slice('ids'))
@@ -84,7 +84,7 @@ SELECT l.* FROM members p
 CROSS JOIN loans l ON l.id IN (
   SELECT h.id FROM loans h
   WHERE h.member_id = p.id
-    AND (CAST(sqlc.narg(after_id) AS INTEGER) IS NULL OR (h.checked_out_at, h.id) < (CAST(sqlc.arg(after_time) AS INTEGER), sqlc.narg(after_id)))
+    AND (CAST(sqlc.narg(after_id) AS loan_id_blob) IS NULL OR (h.checked_out_at, h.id) < (CAST(sqlc.arg(after_time) AS INTEGER), sqlc.narg(after_id)))
   ORDER BY h.checked_out_at DESC, h.id DESC LIMIT sqlc.arg(page_size)
 )
 WHERE p.id IN (sqlc.slice('ids'))

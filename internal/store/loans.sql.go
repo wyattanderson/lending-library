@@ -9,6 +9,8 @@ import (
 	"context"
 	"database/sql"
 	"strings"
+
+	"github.com/wyattanderson/lending-library/internal/identity"
 )
 
 const activeLoansByMemberIDs = `-- name: ActiveLoansByMemberIDs :many
@@ -17,7 +19,7 @@ WHERE returned_at IS NULL AND member_id IN (/*SLICE:ids*/?)
 ORDER BY member_id, checked_out_at DESC, id DESC
 `
 
-func (q *Queries) ActiveLoansByMemberIDs(ctx context.Context, ids []int64) ([]Loan, error) {
+func (q *Queries) ActiveLoansByMemberIDs(ctx context.Context, ids []identity.MemberID) ([]Loan, error) {
 	query := activeLoansByMemberIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -59,8 +61,8 @@ func (q *Queries) ActiveLoansByMemberIDs(ctx context.Context, ids []int64) ([]Lo
 
 const countLoans = `-- name: CountLoans :one
 SELECT count(*) FROM loans
-WHERE (CAST(?1 AS INTEGER) IS NULL OR equipment_id = ?1)
-  AND (CAST(?2 AS INTEGER) IS NULL OR member_id = ?2)
+WHERE (CAST(?1 AS equipment_id_blob) IS NULL OR equipment_id = ?1)
+  AND (CAST(?2 AS member_id_blob) IS NULL OR member_id = ?2)
   AND CASE CAST(?3 AS TEXT)
     WHEN 'ALL' THEN true
     WHEN 'ACTIVE' THEN returned_at IS NULL
@@ -70,8 +72,8 @@ WHERE (CAST(?1 AS INTEGER) IS NULL OR equipment_id = ?1)
 `
 
 type CountLoansParams struct {
-	EquipmentID sql.NullInt64
-	MemberID    sql.NullInt64
+	EquipmentID *identity.EquipmentID
+	MemberID    *identity.MemberID
 	LoanFilter  string
 	AsOf        int64
 }
@@ -93,7 +95,7 @@ SELECT id, equipment_id, member_id, checked_out_at, due_at, returned_at FROM loa
 WHERE returned_at IS NULL AND equipment_id IN (/*SLICE:ids*/?)
 `
 
-func (q *Queries) CurrentLoansByEquipmentIDs(ctx context.Context, ids []int64) ([]Loan, error) {
+func (q *Queries) CurrentLoansByEquipmentIDs(ctx context.Context, ids []identity.EquipmentID) ([]Loan, error) {
 	query := currentLoansByEquipmentIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -137,7 +139,7 @@ const getLoan = `-- name: GetLoan :one
 SELECT id, equipment_id, member_id, checked_out_at, due_at, returned_at FROM loans WHERE id = ?
 `
 
-func (q *Queries) GetLoan(ctx context.Context, id int64) (Loan, error) {
+func (q *Queries) GetLoan(ctx context.Context, id identity.LoanID) (Loan, error) {
 	row := q.db.QueryRowContext(ctx, getLoan, id)
 	var i Loan
 	err := row.Scan(
@@ -156,7 +158,7 @@ SELECT l.id, l.equipment_id, l.member_id, l.checked_out_at, l.due_at, l.returned
 CROSS JOIN loans l ON l.id IN (
   SELECT h.id FROM loans h
   WHERE h.equipment_id = p.id
-    AND (CAST(?1 AS INTEGER) IS NULL OR (h.checked_out_at, h.id) < (CAST(?2 AS INTEGER), ?1))
+    AND (CAST(?1 AS loan_id_blob) IS NULL OR (h.checked_out_at, h.id) < (CAST(?2 AS INTEGER), ?1))
   ORDER BY h.checked_out_at DESC, h.id DESC LIMIT ?3
 )
 WHERE p.id IN (/*SLICE:ids*/?)
@@ -164,10 +166,10 @@ ORDER BY l.checked_out_at DESC, l.id DESC
 `
 
 type HistoryByEquipmentIDsParams struct {
-	AfterID   sql.NullInt64
+	AfterID   *identity.LoanID
 	AfterTime int64
 	PageSize  int64
-	Ids       []int64
+	Ids       []identity.EquipmentID
 }
 
 func (q *Queries) HistoryByEquipmentIDs(ctx context.Context, arg HistoryByEquipmentIDsParams) ([]Loan, error) {
@@ -218,7 +220,7 @@ SELECT l.id, l.equipment_id, l.member_id, l.checked_out_at, l.due_at, l.returned
 CROSS JOIN loans l ON l.id IN (
   SELECT h.id FROM loans h
   WHERE h.member_id = p.id
-    AND (CAST(?1 AS INTEGER) IS NULL OR (h.checked_out_at, h.id) < (CAST(?2 AS INTEGER), ?1))
+    AND (CAST(?1 AS loan_id_blob) IS NULL OR (h.checked_out_at, h.id) < (CAST(?2 AS INTEGER), ?1))
   ORDER BY h.checked_out_at DESC, h.id DESC LIMIT ?3
 )
 WHERE p.id IN (/*SLICE:ids*/?)
@@ -226,10 +228,10 @@ ORDER BY l.checked_out_at DESC, l.id DESC
 `
 
 type HistoryByMemberIDsParams struct {
-	AfterID   sql.NullInt64
+	AfterID   *identity.LoanID
 	AfterTime int64
 	PageSize  int64
-	Ids       []int64
+	Ids       []identity.MemberID
 }
 
 func (q *Queries) HistoryByMemberIDs(ctx context.Context, arg HistoryByMemberIDsParams) ([]Loan, error) {
@@ -277,25 +279,25 @@ func (q *Queries) HistoryByMemberIDs(ctx context.Context, arg HistoryByMemberIDs
 
 const listLoans = `-- name: ListLoans :many
 SELECT id, equipment_id, member_id, checked_out_at, due_at, returned_at FROM loans
-WHERE (CAST(?1 AS INTEGER) IS NULL OR equipment_id = ?1)
-  AND (CAST(?2 AS INTEGER) IS NULL OR member_id = ?2)
+WHERE (CAST(?1 AS equipment_id_blob) IS NULL OR equipment_id = ?1)
+  AND (CAST(?2 AS member_id_blob) IS NULL OR member_id = ?2)
   AND CASE CAST(?3 AS TEXT)
     WHEN 'ALL' THEN true
     WHEN 'ACTIVE' THEN returned_at IS NULL
     WHEN 'RETURNED' THEN returned_at IS NOT NULL
     WHEN 'OVERDUE' THEN returned_at IS NULL AND due_at < ?4
   END
-  AND (CAST(?5 AS INTEGER) IS NULL OR (checked_out_at, id) < (CAST(?6 AS INTEGER), ?5))
+  AND (CAST(?5 AS loan_id_blob) IS NULL OR (checked_out_at, id) < (CAST(?6 AS INTEGER), ?5))
 ORDER BY checked_out_at DESC, id DESC
 LIMIT ?7
 `
 
 type ListLoansParams struct {
-	EquipmentID sql.NullInt64
-	MemberID    sql.NullInt64
+	EquipmentID *identity.EquipmentID
+	MemberID    *identity.MemberID
 	LoanFilter  string
 	AsOf        int64
-	AfterID     sql.NullInt64
+	AfterID     *identity.LoanID
 	AfterTime   int64
 	PageSize    int64
 }
@@ -345,11 +347,11 @@ GROUP BY equipment_id
 `
 
 type LoanCountsByEquipmentIDsRow struct {
-	EquipmentID int64
+	EquipmentID identity.EquipmentID
 	Total       int64
 }
 
-func (q *Queries) LoanCountsByEquipmentIDs(ctx context.Context, ids []int64) ([]LoanCountsByEquipmentIDsRow, error) {
+func (q *Queries) LoanCountsByEquipmentIDs(ctx context.Context, ids []identity.EquipmentID) ([]LoanCountsByEquipmentIDsRow, error) {
 	query := loanCountsByEquipmentIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -389,11 +391,11 @@ GROUP BY member_id
 `
 
 type LoanCountsByMemberIDsRow struct {
-	MemberID int64
+	MemberID identity.MemberID
 	Total    int64
 }
 
-func (q *Queries) LoanCountsByMemberIDs(ctx context.Context, ids []int64) ([]LoanCountsByMemberIDsRow, error) {
+func (q *Queries) LoanCountsByMemberIDs(ctx context.Context, ids []identity.MemberID) ([]LoanCountsByMemberIDsRow, error) {
 	query := loanCountsByMemberIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -430,7 +432,7 @@ const loansByIDs = `-- name: LoansByIDs :many
 SELECT id, equipment_id, member_id, checked_out_at, due_at, returned_at FROM loans WHERE id IN (/*SLICE:ids*/?)
 `
 
-func (q *Queries) LoansByIDs(ctx context.Context, ids []int64) ([]Loan, error) {
+func (q *Queries) LoansByIDs(ctx context.Context, ids []identity.LoanID) ([]Loan, error) {
 	query := loansByIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -479,8 +481,8 @@ WHERE e.id = ?1 AND m.id = ?2
 `
 
 type checkoutStateParams struct {
-	EquipmentID int64
-	MemberID    int64
+	EquipmentID identity.EquipmentID
+	MemberID    identity.MemberID
 }
 
 type checkoutStateRow struct {
@@ -510,7 +512,7 @@ RETURNING id, equipment_id, member_id, checked_out_at, due_at, returned_at
 
 type extendLoanParams struct {
 	DueAt int64
-	ID    int64
+	ID    identity.LoanID
 }
 
 func (q *Queries) extendLoan(ctx context.Context, arg extendLoanParams) (Loan, error) {
@@ -528,13 +530,14 @@ func (q *Queries) extendLoan(ctx context.Context, arg extendLoanParams) (Loan, e
 }
 
 const insertActivity = `-- name: insertActivity :one
-INSERT INTO lending_activity (loan_id, kind, occurred_at, due_at)
-VALUES (?, ?, ?, ?)
+INSERT INTO lending_activity (id, loan_id, kind, occurred_at, due_at)
+VALUES (?, ?, ?, ?, ?)
 RETURNING id, loan_id, kind, occurred_at, due_at
 `
 
 type insertActivityParams struct {
-	LoanID     int64
+	ID         identity.LendingActivityID
+	LoanID     identity.LoanID
 	Kind       string
 	OccurredAt int64
 	DueAt      int64
@@ -542,6 +545,7 @@ type insertActivityParams struct {
 
 func (q *Queries) insertActivity(ctx context.Context, arg insertActivityParams) (LendingActivity, error) {
 	row := q.db.QueryRowContext(ctx, insertActivity,
+		arg.ID,
 		arg.LoanID,
 		arg.Kind,
 		arg.OccurredAt,
@@ -559,20 +563,22 @@ func (q *Queries) insertActivity(ctx context.Context, arg insertActivityParams) 
 }
 
 const insertLoan = `-- name: insertLoan :one
-INSERT INTO loans (equipment_id, member_id, checked_out_at, due_at)
-VALUES (?, ?, ?, ?)
+INSERT INTO loans (id, equipment_id, member_id, checked_out_at, due_at)
+VALUES (?, ?, ?, ?, ?)
 RETURNING id, equipment_id, member_id, checked_out_at, due_at, returned_at
 `
 
 type insertLoanParams struct {
-	EquipmentID  int64
-	MemberID     int64
+	ID           identity.LoanID
+	EquipmentID  identity.EquipmentID
+	MemberID     identity.MemberID
 	CheckedOutAt int64
 	DueAt        int64
 }
 
 func (q *Queries) insertLoan(ctx context.Context, arg insertLoanParams) (Loan, error) {
 	row := q.db.QueryRowContext(ctx, insertLoan,
+		arg.ID,
 		arg.EquipmentID,
 		arg.MemberID,
 		arg.CheckedOutAt,
@@ -596,7 +602,7 @@ UPDATE loans SET returned_at = ? WHERE id = ? AND returned_at IS NULL RETURNING 
 
 type returnLoanParams struct {
 	ReturnedAt sql.NullInt64
-	ID         int64
+	ID         identity.LoanID
 }
 
 func (q *Queries) returnLoan(ctx context.Context, arg returnLoanParams) (Loan, error) {

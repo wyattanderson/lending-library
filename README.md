@@ -54,12 +54,12 @@ Commit migrations, `atlas.sum`, and generated Go together. `db:diff` formats
 new migrations for sqlc before Atlas computes the checksum. After manually
 editing an unapplied migration, run `mise exec -- atlas migrate hash --env local`.
 
-Fx provides [*store.Store](internal/store/store.go). It exposes the generated
-reads directly, including batch lookups for loaders. Match batch results by
-ID. IDs are table-local integers and timestamps are Unix microseconds. Pass
-the same `AsOf` to page and count queries for a consistent overdue cutoff.
-Use [CheckOut, ExtendLoan, and ReturnLoan](internal/store/lending.go) to
-commit each loan change and its activity together.
+The workshop tables use `WITHOUT ROWID`. Supply a ULID on insert, for example
+`identity.LoanID(ulid.Make())`. SQLite stores the 16 raw bytes. The generated
+queries use [model-specific IDs](internal/identity/kinds.go) for primary and
+foreign keys, with pointers for optional filters and cursors. `String()`
+returns the canonical ULID without a prefix. Timestamps are Unix microseconds.
+Pass the same `AsOf` to page and count queries for a consistent overdue cutoff.
 
 ## Frontend
 
@@ -108,16 +108,9 @@ When starting the binary directly, you can also select development mode
 with `production: false` in YAML or `LENDING_LIBRARY_PRODUCTION=false`.
 
 In development, open [GraphiQL](http://127.0.0.1:8080/playground)
-and run `{ overview { id equipmentCount memberCount activeLoanCount } }`
-to query SQLite through `/graphql`. Use the IDs returned by GraphQL for
-lookups and mutations. For example, `node(id: "member-1")` looks up member 1.
+and run `{ __schema { queryType { name } } }` to inspect the schema.
+The datastore resolvers are currently disconnected.
 `GET /healthz` returns HTTP 200 without calling a resolver.
-
-The [resolvers](internal/graph/schema.resolvers.go) use
-[dataloadgen](https://github.com/vikstrous/dataloadgen) to batch nested
-lookups and reuse rows already read by a query. Each top-level mutation
-field gets a fresh cache. Pass the previous page's `endCursor` as `after`
-with the same filters to continue a connection.
 
 Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to
 `serve --config`, set `LENDING_LIBRARY_HTTP__LISTEN`, or pass `serve --listen`.

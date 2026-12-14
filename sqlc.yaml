@@ -8,3 +8,48 @@ sql:
         package: store
         out: internal/store
         emit_empty_slices: true
+        overrides:
+          - column: "categories.id"
+            go_type: "github.com/wyattanderson/lending-library/internal/identity.CategoryID"
+          - column: "equipment.id"
+            go_type: "github.com/wyattanderson/lending-library/internal/identity.EquipmentID"
+          - column: "equipment.category_id"
+            go_type: "github.com/wyattanderson/lending-library/internal/identity.CategoryID"
+          - column: "members.id"
+            go_type: "github.com/wyattanderson/lending-library/internal/identity.MemberID"
+          - column: "loans.id"
+            go_type: "github.com/wyattanderson/lending-library/internal/identity.LoanID"
+          - column: "loans.equipment_id"
+            go_type: "github.com/wyattanderson/lending-library/internal/identity.EquipmentID"
+          - column: "loans.member_id"
+            go_type: "github.com/wyattanderson/lending-library/internal/identity.MemberID"
+          - column: "lending_activity.id"
+            go_type: "github.com/wyattanderson/lending-library/internal/identity.LendingActivityID"
+          - column: "lending_activity.loan_id"
+            go_type: "github.com/wyattanderson/lending-library/internal/identity.LoanID"
+          # These CAST types keep SQLite's BLOB affinity while letting sqlc
+          # distinguish nullable parameters from non-null table columns.
+          - db_type: "category_id_blob"
+            nullable: true
+            go_type:
+              import: "github.com/wyattanderson/lending-library/internal/identity"
+              type: "CategoryID"
+              pointer: true
+          - db_type: "equipment_id_blob"
+            nullable: true
+            go_type:
+              import: "github.com/wyattanderson/lending-library/internal/identity"
+              type: "EquipmentID"
+              pointer: true
+          - db_type: "member_id_blob"
+            nullable: true
+            go_type:
+              import: "github.com/wyattanderson/lending-library/internal/identity"
+              type: "MemberID"
+              pointer: true
+          - db_type: "loan_id_blob"
+            nullable: true
+            go_type:
+              import: "github.com/wyattanderson/lending-library/internal/identity"
+              type: "LoanID"
+              pointer: true

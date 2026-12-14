@@ -8,6 +8,8 @@ import (
 	"io"
 	"strconv"
 	"time"
+
+	"github.com/wyattanderson/lending-library/internal/identity"
 )
 
 type CheckOutEquipmentResult interface {
@@ -58,12 +60,12 @@ type CheckOutEquipmentInput struct {
 
 // One physical item. Search matches its name or workshop asset tag.
 type Equipment struct {
-	ID         string             `json:"id"`
-	AssetTag   string             `json:"assetTag"`
-	Name       string             `json:"name"`
-	Condition  EquipmentCondition `json:"condition"`
-	CategoryID int64              `json:"-"`
-	LocalID    int64              `json:"-"`
+	ID         string               `json:"id"`
+	AssetTag   string               `json:"assetTag"`
+	Name       string               `json:"name"`
+	Condition  EquipmentCondition   `json:"condition"`
+	CategoryID identity.CategoryID  `json:"-"`
+	LocalID    identity.EquipmentID `json:"-"`
 }
 
 func (Equipment) IsNode()            {}
@@ -130,8 +132,8 @@ type LendingActivity struct {
 	Kind       LendingActivityKind `json:"kind"`
 	OccurredAt time.Time           `json:"occurredAt"`
 	// The due date recorded for this event, preserved across later extensions.
-	DueAt  time.Time `json:"dueAt"`
-	LoanID int64     `json:"-"`
+	DueAt  time.Time       `json:"dueAt"`
+	LoanID identity.LoanID `json:"-"`
 }
 
 func (LendingActivity) IsNode()            {}
@@ -145,9 +147,9 @@ type Loan struct {
 	// ACTIVE until a return is recorded.
 	Status LoanStatus `json:"status"`
 	// True only while active and past due.
-	IsOverdue   bool  `json:"isOverdue"`
-	EquipmentID int64 `json:"-"`
-	MemberID    int64 `json:"-"`
+	IsOverdue   bool                 `json:"isOverdue"`
+	EquipmentID identity.EquipmentID `json:"-"`
+	MemberID    identity.MemberID    `json:"-"`
 }
 
 func (Loan) IsNode()            {}
@@ -201,10 +203,10 @@ func (LoanLimitReachedError) IsUserError()            {}
 func (this LoanLimitReachedError) GetMessage() string { return this.Message }
 
 type Member struct {
-	ID      string       `json:"id"`
-	Name    string       `json:"name"`
-	Status  MemberStatus `json:"status"`
-	LocalID int64        `json:"-"`
+	ID      string            `json:"id"`
+	Name    string            `json:"name"`
+	Status  MemberStatus      `json:"status"`
+	LocalID identity.MemberID `json:"-"`
 }
 
 func (Member) IsNode()            {}

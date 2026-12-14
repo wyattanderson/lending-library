@@ -1,15 +1,19 @@
 schema "main" {}
 
 table "categories" {
-  schema = schema.main
+  schema        = schema.main
+  without_rowid = true
   column "id" {
-    type = integer
+    type = blob
   }
   column "name" {
     type = text
   }
   primary_key {
     columns = [column.id]
+  }
+  check "id_length" {
+    expr = "typeof(id) = 'blob' AND length(id) = 16"
   }
   index "categories_name" {
     unique  = true
@@ -18,9 +22,10 @@ table "categories" {
 }
 
 table "equipment" {
-  schema = schema.main
+  schema        = schema.main
+  without_rowid = true
   column "id" {
-    type = integer
+    type = blob
   }
   column "asset_tag" {
     type = text
@@ -29,7 +34,7 @@ table "equipment" {
     type = text
   }
   column "category_id" {
-    type = integer
+    type = blob
   }
   column "condition" {
     type    = text
@@ -37,6 +42,9 @@ table "equipment" {
   }
   primary_key {
     columns = [column.id]
+  }
+  check "id_length" {
+    expr = "typeof(id) = 'blob' AND length(id) = 16"
   }
   foreign_key "equipment_category" {
     columns     = [column.category_id]
@@ -58,9 +66,10 @@ table "equipment" {
 }
 
 table "members" {
-  schema = schema.main
+  schema        = schema.main
+  without_rowid = true
   column "id" {
-    type = integer
+    type = blob
   }
   column "name" {
     type = text
@@ -72,6 +81,9 @@ table "members" {
   primary_key {
     columns = [column.id]
   }
+  check "id_length" {
+    expr = "typeof(id) = 'blob' AND length(id) = 16"
+  }
   check "member_status" {
     expr = "status IN ('ACTIVE', 'SUSPENDED')"
   }
@@ -82,15 +94,16 @@ table "members" {
 
 # All instants are Unix microseconds. A NULL returned_at denotes an active loan.
 table "loans" {
-  schema = schema.main
+  schema        = schema.main
+  without_rowid = true
   column "id" {
-    type = integer
+    type = blob
   }
   column "equipment_id" {
-    type = integer
+    type = blob
   }
   column "member_id" {
-    type = integer
+    type = blob
   }
   column "checked_out_at" {
     type = integer
@@ -104,6 +117,9 @@ table "loans" {
   }
   primary_key {
     columns = [column.id]
+  }
+  check "id_length" {
+    expr = "typeof(id) = 'blob' AND length(id) = 16"
   }
   foreign_key "loan_equipment" {
     columns     = [column.equipment_id]
@@ -144,12 +160,13 @@ table "loans" {
 }
 
 table "lending_activity" {
-  schema = schema.main
+  schema        = schema.main
+  without_rowid = true
   column "id" {
-    type = integer
+    type = blob
   }
   column "loan_id" {
-    type = integer
+    type = blob
   }
   column "kind" {
     type = text
@@ -162,6 +179,9 @@ table "lending_activity" {
   }
   primary_key {
     columns = [column.id]
+  }
+  check "id_length" {
+    expr = "typeof(id) = 'blob' AND length(id) = 16"
   }
   foreign_key "activity_loan" {
     columns     = [column.loan_id]

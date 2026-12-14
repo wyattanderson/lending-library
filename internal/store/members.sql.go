@@ -7,8 +7,9 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"strings"
+
+	"github.com/wyattanderson/lending-library/internal/identity"
 )
 
 const activeLoanCountsByMemberIDs = `-- name: ActiveLoanCountsByMemberIDs :many
@@ -20,11 +21,11 @@ GROUP BY m.id
 `
 
 type ActiveLoanCountsByMemberIDsRow struct {
-	MemberID        int64
+	MemberID        identity.MemberID
 	ActiveLoanCount int64
 }
 
-func (q *Queries) ActiveLoanCountsByMemberIDs(ctx context.Context, ids []int64) ([]ActiveLoanCountsByMemberIDsRow, error) {
+func (q *Queries) ActiveLoanCountsByMemberIDs(ctx context.Context, ids []identity.MemberID) ([]ActiveLoanCountsByMemberIDsRow, error) {
 	query := activeLoanCountsByMemberIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -59,12 +60,12 @@ func (q *Queries) ActiveLoanCountsByMemberIDs(ctx context.Context, ids []int64) 
 
 const countMembers = `-- name: CountMembers :one
 SELECT count(*) FROM members
-WHERE instr(lower(name), lower(CAST(?1 AS TEXT))) > 0 OR id = ?2
+WHERE instr(lower(name), lower(CAST(?1 AS TEXT))) > 0 OR id = CAST(?2 AS member_id_blob)
 `
 
 type CountMembersParams struct {
 	Search   string
-	MemberID sql.NullInt64
+	MemberID *identity.MemberID
 }
 
 func (q *Queries) CountMembers(ctx context.Context, arg CountMembersParams) (int64, error) {
@@ -78,7 +79,7 @@ const getMember = `-- name: GetMember :one
 SELECT id, name, status FROM members WHERE id = ?
 `
 
-func (q *Queries) GetMember(ctx context.Context, id int64) (Member, error) {
+func (q *Queries) GetMember(ctx context.Context, id identity.MemberID) (Member, error) {
 	row := q.db.QueryRowContext(ctx, getMember, id)
 	var i Member
 	err := row.Scan(&i.ID, &i.Name, &i.Status)
@@ -87,16 +88,16 @@ func (q *Queries) GetMember(ctx context.Context, id int64) (Member, error) {
 
 const listMembers = `-- name: ListMembers :many
 SELECT id, name, status FROM members
-WHERE (instr(lower(name), lower(CAST(?1 AS TEXT))) > 0 OR id = ?2)
-  AND (CAST(?3 AS INTEGER) IS NULL OR (name, id) > (CAST(?4 AS TEXT), ?3))
+WHERE (instr(lower(name), lower(CAST(?1 AS TEXT))) > 0 OR id = CAST(?2 AS member_id_blob))
+  AND (CAST(?3 AS member_id_blob) IS NULL OR (name, id) > (CAST(?4 AS TEXT), ?3))
 ORDER BY name, id
 LIMIT ?5
 `
 
 type ListMembersParams struct {
 	Search    string
-	MemberID  sql.NullInt64
-	AfterID   sql.NullInt64
+	MemberID  *identity.MemberID
+	AfterID   *identity.MemberID
 	AfterName string
 	PageSize  int64
 }
@@ -134,7 +135,7 @@ const membersByIDs = `-- name: MembersByIDs :many
 SELECT id, name, status FROM members WHERE id IN (/*SLICE:ids*/?)
 `
 
-func (q *Queries) MembersByIDs(ctx context.Context, ids []int64) ([]Member, error) {
+func (q *Queries) MembersByIDs(ctx context.Context, ids []identity.MemberID) ([]Member, error) {
 	query := membersByIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -173,7 +174,7 @@ UPDATE members SET status = ? WHERE id = ? RETURNING id, name, status
 
 type SetMemberStatusParams struct {
 	Status string
-	ID     int64
+	ID     identity.MemberID
 }
 
 func (q *Queries) SetMemberStatus(ctx context.Context, arg SetMemberStatusParams) (Member, error) {

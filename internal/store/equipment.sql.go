@@ -9,13 +9,15 @@ import (
 	"context"
 	"database/sql"
 	"strings"
+
+	"github.com/wyattanderson/lending-library/internal/identity"
 )
 
 const categoriesByIDs = `-- name: CategoriesByIDs :many
 SELECT id, name FROM categories WHERE id IN (/*SLICE:ids*/?)
 `
 
-func (q *Queries) CategoriesByIDs(ctx context.Context, ids []int64) ([]Category, error) {
+func (q *Queries) CategoriesByIDs(ctx context.Context, ids []identity.CategoryID) ([]Category, error) {
 	query := categoriesByIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -51,7 +53,7 @@ func (q *Queries) CategoriesByIDs(ctx context.Context, ids []int64) ([]Category,
 const countEquipment = `-- name: CountEquipment :one
 SELECT count(*) FROM equipment e
 LEFT JOIN loans l ON l.equipment_id = e.id AND l.returned_at IS NULL
-WHERE (CAST(?1 AS INTEGER) IS NULL OR e.category_id = ?1)
+WHERE (CAST(?1 AS category_id_blob) IS NULL OR e.category_id = ?1)
   AND (instr(lower(e.name), lower(CAST(?2 AS TEXT))) > 0
     OR instr(lower(e.asset_tag), lower(?2)) > 0)
   AND (CAST(?3 AS TEXT) = '' OR ?3 =
@@ -61,7 +63,7 @@ WHERE (CAST(?1 AS INTEGER) IS NULL OR e.category_id = ?1)
 `
 
 type CountEquipmentParams struct {
-	CategoryID   sql.NullInt64
+	CategoryID   *identity.CategoryID
 	Search       string
 	Availability string
 }
@@ -77,7 +79,7 @@ const equipmentByIDs = `-- name: EquipmentByIDs :many
 SELECT id, asset_tag, name, category_id, condition FROM equipment WHERE id IN (/*SLICE:ids*/?)
 `
 
-func (q *Queries) EquipmentByIDs(ctx context.Context, ids []int64) ([]Equipment, error) {
+func (q *Queries) EquipmentByIDs(ctx context.Context, ids []identity.EquipmentID) ([]Equipment, error) {
 	query := equipmentByIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -120,7 +122,7 @@ const getCategory = `-- name: GetCategory :one
 SELECT id, name FROM categories WHERE id = ?
 `
 
-func (q *Queries) GetCategory(ctx context.Context, id int64) (Category, error) {
+func (q *Queries) GetCategory(ctx context.Context, id identity.CategoryID) (Category, error) {
 	row := q.db.QueryRowContext(ctx, getCategory, id)
 	var i Category
 	err := row.Scan(&i.ID, &i.Name)
@@ -131,7 +133,7 @@ const getEquipment = `-- name: GetEquipment :one
 SELECT id, asset_tag, name, category_id, condition FROM equipment WHERE id = ?
 `
 
-func (q *Queries) GetEquipment(ctx context.Context, id int64) (Equipment, error) {
+func (q *Queries) GetEquipment(ctx context.Context, id identity.EquipmentID) (Equipment, error) {
 	row := q.db.QueryRowContext(ctx, getEquipment, id)
 	var i Equipment
 	err := row.Scan(
@@ -174,23 +176,23 @@ func (q *Queries) ListCategories(ctx context.Context) ([]Category, error) {
 const listEquipment = `-- name: ListEquipment :many
 SELECT e.id, e.asset_tag, e.name, e.category_id, e.condition FROM equipment e
 LEFT JOIN loans l ON l.equipment_id = e.id AND l.returned_at IS NULL
-WHERE (CAST(?1 AS INTEGER) IS NULL OR e.category_id = ?1)
+WHERE (CAST(?1 AS category_id_blob) IS NULL OR e.category_id = ?1)
   AND (instr(lower(e.name), lower(CAST(?2 AS TEXT))) > 0
     OR instr(lower(e.asset_tag), lower(?2)) > 0)
   AND (CAST(?3 AS TEXT) = '' OR ?3 =
     CASE WHEN l.id IS NOT NULL THEN 'ON_LOAN'
          WHEN e.condition = 'UNDER_MAINTENANCE' THEN 'UNDER_MAINTENANCE'
          ELSE 'AVAILABLE' END)
-  AND (CAST(?4 AS INTEGER) IS NULL OR (e.name, e.id) > (CAST(?5 AS TEXT), ?4))
+  AND (CAST(?4 AS equipment_id_blob) IS NULL OR (e.name, e.id) > (CAST(?5 AS TEXT), ?4))
 ORDER BY e.name, e.id
 LIMIT ?6
 `
 
 type ListEquipmentParams struct {
-	CategoryID   sql.NullInt64
+	CategoryID   *identity.CategoryID
 	Search       string
 	Availability string
-	AfterID      sql.NullInt64
+	AfterID      *identity.EquipmentID
 	AfterName    string
 	PageSize     int64
 }
@@ -234,7 +236,7 @@ func (q *Queries) ListEquipment(ctx context.Context, arg ListEquipmentParams) ([
 const updateEquipment = `-- name: UpdateEquipment :one
 UPDATE equipment
 SET name = coalesce(?1, name),
-    category_id = coalesce(?2, category_id),
+    category_id = coalesce(CAST(?2 AS category_id_blob), category_id),
     condition = coalesce(?3, condition)
 WHERE equipment.id = ?4
   AND (?3 IS NOT 'UNDER_MAINTENANCE' OR NOT EXISTS (
@@ -245,9 +247,9 @@ RETURNING id, asset_tag, name, category_id, condition
 
 type UpdateEquipmentParams struct {
 	Name       sql.NullString
-	CategoryID sql.NullInt64
+	CategoryID *identity.CategoryID
 	Condition  sql.NullString
-	ID         int64
+	ID         identity.EquipmentID
 }
 
 func (q *Queries) UpdateEquipment(ctx context.Context, arg UpdateEquipmentParams) (Equipment, error) {
