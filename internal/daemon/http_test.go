@@ -4,8 +4,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -16,16 +14,12 @@ import (
 	"go.uber.org/fx/fxtest"
 
 	"github.com/wyattanderson/lending-library/internal/config"
-	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 func TestHTTPServer(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "library.db")
-	require.NoError(t, os.WriteFile(path, nil, 0o600))
 	cfg := config.Config{
-		Database: config.Database{Path: path},
-		HTTP:     config.HTTP{Listen: "127.0.0.1:0"},
-		Logging:  config.Logging{Level: "info"},
+		HTTP:    config.HTTP{Listen: "127.0.0.1:0"},
+		Logging: config.Logging{Level: "info"},
 	}
 	var server *http.Server
 	app := fxtest.New(t, fx.Supply(cfg), Module, fx.Populate(&server))
@@ -56,27 +50,12 @@ func TestHTTPServer(t *testing.T) {
 	}}`, string(body))
 
 	cfg.HTTP.Listen = server.Addr
-	var otherStore *store.Store
-	other := fxtest.New(t, fx.Supply(cfg), Module, fx.Populate(&otherStore))
+	other := fxtest.New(t, fx.Supply(cfg), Module)
 	require.ErrorContains(t, other.Start(t.Context()), "listen for HTTP")
-	_, err = otherStore.CountMembers(t.Context(), store.CountMembersParams{})
-	require.ErrorContains(t, err, "database is closed")
-}
-
-func TestMissingDatabase(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "missing.db")
-	cfg := config.Config{
-		Database: config.Database{Path: path},
-		HTTP:     config.HTTP{Listen: "127.0.0.1:0"},
-		Logging:  config.Logging{Level: "info"},
-	}
-	app := fxtest.New(t, fx.Supply(cfg), Module)
-	require.ErrorContains(t, app.Start(t.Context()), "open SQLite database")
-	assert.NoFileExists(t, path)
 }
 
 func TestHTTPRoutes(t *testing.T) {
-	mux, err := newMux(config.Config{}, &store.Store{}, noop.NewTracerProvider())
+	mux, err := newMux(config.Config{}, noop.NewTracerProvider())
 	require.NoError(t, err)
 	for _, path := range []string{"/healthz", "/playground"} {
 		rec := httptest.NewRecorder()

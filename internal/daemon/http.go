@@ -18,11 +18,10 @@ import (
 
 	"github.com/wyattanderson/lending-library/internal/config"
 	"github.com/wyattanderson/lending-library/internal/graph"
-	"github.com/wyattanderson/lending-library/internal/store"
 	"github.com/wyattanderson/lending-library/ui"
 )
 
-func newMux(cfg config.Config, s *store.Store, tp trace.TracerProvider) (http.Handler, error) {
+func newMux(cfg config.Config, tp trace.TracerProvider) (http.Handler, error) {
 	documents, err := loadQueries(ui.Assets, cfg.Production)
 	if err != nil {
 		return nil, fmt.Errorf("load persisted queries: %w", err)
@@ -30,7 +29,7 @@ func newMux(cfg config.Config, s *store.Store, tp trace.TracerProvider) (http.Ha
 	queries := graph.PersistedQueries{Documents: documents, Production: cfg.Production}
 	mux := http.NewServeMux()
 	mux.Handle("/", frontend(ui.Assets))
-	mux.Handle("/graphql", http.MaxBytesHandler(graph.NewHandler(s, tp, queries), 1<<20))
+	mux.Handle("/graphql", http.MaxBytesHandler(graph.NewHandler(tp, queries), 1<<20))
 	if cfg.Production {
 		mux.Handle("GET /playground", http.NotFoundHandler())
 	} else {

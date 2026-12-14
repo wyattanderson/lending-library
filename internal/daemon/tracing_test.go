@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -16,7 +14,6 @@ import (
 	"go.uber.org/fx/fxtest"
 
 	"github.com/wyattanderson/lending-library/internal/config"
-	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 type traceTransport struct {
@@ -57,22 +54,16 @@ func TestGraphQLTrace(t *testing.T) {
 	recorder := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
 	defer func() { require.NoError(t, tp.Shutdown(t.Context())) }()
-	path := filepath.Join(t.TempDir(), "library.db")
-	require.NoError(t, os.WriteFile(path, nil, 0o600))
-	pool, err := store.Open(path, tp)
-	require.NoError(t, err)
-	defer func() { require.NoError(t, pool.Close()) }()
-	mux, err := newMux(config.Config{}, store.NewStore(pool), tp)
+	mux, err := newMux(config.Config{}, tp)
 	require.NoError(t, err)
 
-	// An unmigrated database forces a resolver error in an HTTP 200 response.
-	query := url.QueryEscape("query Inventory { categories { id } } # private")
+	query := url.QueryEscape("query Schema { __schema { queryType { name } } } # private")
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/graphql?query="+query, nil)
 	req.Header.Set("traceparent", "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01")
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.Contains(t, rec.Body.String(), "errors")
+	require.NotContains(t, rec.Body.String(), "errors")
 
 	spans := make(map[string]sdktrace.ReadOnlySpan)
 	for _, span := range recorder.Ended() {
@@ -83,11 +74,11 @@ func TestGraphQLTrace(t *testing.T) {
 		}
 	}
 	parentID := "0123456789abcdef"
-	for _, name := range []string{"GET /graphql", "query Inventory", "Query.categories", "sqlite ListCategories"} {
+	for _, name := range []string{"GET /graphql", "query Schema", "Query.__schema"} {
 		require.Contains(t, spans, name)
 		assert.Equal(t, parentID, spans[name].Parent().SpanID().String(), name)
 		parentID = spans[name].SpanContext().SpanID().String()
 	}
 
-	assert.Equal(t, codes.Error, spans["query Inventory"].Status().Code)
+	assert.Equal(t, codes.Unset, spans["query Schema"].Status().Code)
 }

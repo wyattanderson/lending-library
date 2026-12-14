@@ -4,23 +4,21 @@ package graph
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/handler"
 	"github.com/99designs/gqlgen/graphql/handler/extension"
 	"github.com/99designs/gqlgen/graphql/handler/transport"
-	"github.com/vektah/gqlparser/v2/ast"
 	"go.opentelemetry.io/otel/codes"
 	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 	"go.opentelemetry.io/otel/trace"
-
-	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 // NewHandler builds the GraphQL HTTP endpoint.
-func NewHandler(s *store.Store, tp trace.TracerProvider, queries PersistedQueries) http.Handler {
+func NewHandler(tp trace.TracerProvider, queries PersistedQueries) http.Handler {
 	tracer := tp.Tracer("github.com/wyattanderson/lending-library/internal/graph")
-	server := handler.New(NewExecutableSchema(Config{Resolvers: &Resolver{store: s}}))
+	server := handler.New(NewExecutableSchema(Config{}))
 	server.AddTransport(transport.Options{})
 	server.AddTransport(transport.GET{})
 	// Check for incremental delivery with @defer before the general JSON POST transport.
@@ -30,7 +28,6 @@ func NewHandler(s *store.Store, tp trace.TracerProvider, queries PersistedQuerie
 	if !queries.Production {
 		server.Use(extension.Introspection{})
 	}
-	// Query siblings share a cache. Each serial mutation field gets a fresh one.
 	server.AroundOperations(
 		func(ctx context.Context, next graphql.OperationHandler) graphql.ResponseHandler {
 			op := graphql.GetOperationContext(ctx)
@@ -43,9 +40,6 @@ func NewHandler(s *store.Store, tp trace.TracerProvider, queries PersistedQuerie
 			} else {
 				span.SetName(kind)
 			}
-			if op.Operation.Operation == ast.Query {
-				ctx = withLoaders(ctx, s)
-			}
 			return next(ctx)
 		},
 	)
@@ -54,8 +48,10 @@ func NewHandler(s *store.Store, tp trace.TracerProvider, queries PersistedQuerie
 		field := graphql.GetRootFieldContext(ctx).Field.Name
 		ctx, span := tracer.Start(ctx, root+"."+field)
 		defer span.End()
-		if graphql.GetOperationContext(ctx).Operation.Operation == ast.Mutation {
-			ctx = withLoaders(ctx, s)
+		// Only introspection is available until resolvers are wired in.
+		if !strings.HasPrefix(field, "__") {
+			graphql.AddErrorf(ctx, "%s.%s is not implemented", root, field)
+			return graphql.Null
 		}
 		return next(ctx)
 	})

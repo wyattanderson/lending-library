@@ -9,8 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
-
-	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 func TestPersistedQueries(t *testing.T) {
@@ -23,7 +21,7 @@ func TestPersistedQueries(t *testing.T) {
 		"extensions":{"persistedQuery":{"version":1,"sha256Hash":"known"}}}`
 	for _, production := range []bool{false, true} {
 		queries.Production = production
-		h := NewHandler(&store.Store{}, noop.NewTracerProvider(), queries)
+		h := NewHandler(noop.NewTracerProvider(), queries)
 		req := httptest.NewRequestWithContext(
 			t.Context(),
 			http.MethodPost,
@@ -39,7 +37,7 @@ func TestPersistedQueries(t *testing.T) {
 }
 
 func TestProductionRejectsUnpersistedQueries(t *testing.T) {
-	h := NewHandler(&store.Store{}, noop.NewTracerProvider(), PersistedQueries{
+	h := NewHandler(noop.NewTracerProvider(), PersistedQueries{
 		Production: true,
 		Documents:  map[string]string{"known": "{ __typename }"},
 	})
