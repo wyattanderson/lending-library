@@ -1,4 +1,4 @@
-import { buildSchema, graphql } from "graphql";
+import { buildSchema, graphql, Kind, parse, visit } from "graphql";
 import { http, HttpResponse } from "msw/http";
 import schemaText from "../../../graph/schema.graphql?raw";
 
@@ -197,18 +197,106 @@ function workshop() {
 }
 
 const rootValue = workshop();
-export const handlers = [
-  http.post("*/graphql", async ({ request }) => {
-    const { query, variables } = (await request.json()) as {
-      query: string;
-      variables: Record<string, unknown>;
-    };
-    const result = await graphql({
-      schema,
-      source: query,
-      variableValues: variables,
-      rootValue,
-    });
+
+// GraphQL.js 16 executes deferred fields inline. Reproduce gqlgen's multipart
+// response so the demo and UI tests exercise the same Relay network layer.
+export async function workshopResponse(
+  request: Request,
+  waitForField?: (field: string) => Promise<void>,
+) {
+  const { query, variables } = (await request.json()) as {
+    query: string;
+    variables: Record<string, unknown>;
+  };
+  const result = await graphql({
+    schema,
+    source: query,
+    variableValues: variables,
+    rootValue,
+  });
+  const node = result.data?.node as Record<string, unknown> | undefined;
+  if (!node || !request.headers.get("Accept")?.includes("multipart/mixed"))
     return HttpResponse.json(result);
-  }),
+
+  // Each deferred spread on node selects a loan field plus the node ID.
+  const labels = new Map<string, string>();
+  const document = parse(query);
+  visit(document, {
+    FragmentSpread(spread) {
+      const defer = spread.directives?.find((d) => d.name.value === "defer");
+      const label = defer?.arguments?.find(
+        (a) => a.name.value === "label",
+      )?.value;
+      if (label?.kind === Kind.STRING)
+        labels.set(spread.name.value, label.value);
+    },
+  });
+  const patches: { label: string; field: string; value: unknown }[] = [];
+  for (const fragment of document.definitions) {
+    if (fragment.kind !== Kind.FRAGMENT_DEFINITION) continue;
+    const label = labels.get(fragment.name.value);
+    if (!label) continue;
+    for (const selection of fragment.selectionSet.selections) {
+      if (selection.kind !== Kind.FIELD) continue;
+      const field = selection.name.value;
+      if (field === "id" || !(field in node)) continue;
+      patches.push({ label, field, value: node[field] });
+      node[field] = null;
+    }
+  }
+  if (!patches.length) return HttpResponse.json(result);
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const encoder = new TextEncoder();
+      const send = (data: object, hasNext: boolean) => {
+        controller.enqueue(
+          encoder.encode(
+            `Content-Type: application/json\r\n\r\n${JSON.stringify({ ...data, hasNext })}\r\n---${hasNext ? "" : "--"}\r\n`,
+          ),
+        );
+      };
+      controller.enqueue(encoder.encode("---\r\n"));
+      send(result, true);
+      const responses = patches.map(({ label, field, value }) => ({
+        label,
+        path: ["node"],
+        data: { [field]: value },
+      }));
+      if (waitForField) {
+        let remaining = patches.length;
+        await Promise.all(
+          responses.map(async (patch, i) => {
+            const { field } = patches[i];
+            try {
+              await waitForField(field);
+              send({ incremental: [patch] }, --remaining > 0);
+            } catch {
+              const errors = [
+                { message: "Unavailable", path: ["node", field] },
+              ];
+              send(
+                {
+                  incremental: [{ ...patch, data: { [field]: null }, errors }],
+                },
+                --remaining > 0,
+              );
+            }
+          }),
+        );
+      } else {
+        send({ incremental: responses }, false);
+      }
+      controller.close();
+    },
+  });
+  return new HttpResponse(stream, {
+    headers: {
+      "Content-Type": 'multipart/mixed;boundary="-";deferSpec=20220824',
+    },
+  });
+}
+
+export const handlers = [
+  http.post("*/graphql", ({ request }) => workshopResponse(request)),
 ];

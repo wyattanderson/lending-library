@@ -1,13 +1,13 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw/http";
+import { http } from "msw/http";
 import { setupServer } from "msw/node";
 import { vi, afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { App, createAppRouter } from "./App";
 import { createEnvironment } from "./lib/relay";
-import { handlers } from "./mocks/handlers";
+import { handlers, workshopResponse } from "./mocks/handlers";
 
 const server = setupServer(...handlers);
 beforeAll(() => {
@@ -132,6 +132,7 @@ it("shows cached member details while each loan section loads", async () => {
   const member = await screen.findByRole("link", { name: "Marcus Chen" });
   const active = deferredResponse();
   const history = deferredResponse();
+  const initial = deferredResponse();
   const requests: string[] = [];
   server.use(
     http.post("*/graphql", async ({ request }) => {
@@ -139,9 +140,10 @@ it("shows cached member details while each loan section loads", async () => {
         operationName: string;
       };
       requests.push(operationName);
-      await (operationName === "membersActiveLoansQuery"
-        ? active.response
-        : history.response);
+      await initial.response;
+      return workshopResponse(request, (field) =>
+        field === "activeLoans" ? active.response : history.response,
+      );
     }),
   );
 
@@ -164,6 +166,7 @@ it("shows cached member details while each loan section loads", async () => {
       "Loading borrowing history…",
     );
 
+    initial.release();
     active.release();
     expect(await loans.findByText("Cordless drill")).toBeVisible();
     expect(loans.queryByRole("status")).not.toBeInTheDocument();
@@ -177,11 +180,9 @@ it("shows cached member details while each loan section loads", async () => {
     expect(await screen.findByText("Angle grinder")).toBeVisible();
     expect(screen.getAllByText("Cordless drill")).toHaveLength(2);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(requests.sort()).toEqual([
-      "membersActiveLoansQuery",
-      "membersHistoryQuery",
-    ]);
+    expect(requests).toEqual(["membersDetailQuery"]);
   } finally {
+    initial.release();
     active.release();
     history.release();
   }
@@ -189,31 +190,23 @@ it("shows cached member details while each loan section loads", async () => {
 
 it("loads the two member loan lists independently and retries only failed history", async () => {
   const user = userEvent.setup();
-  let activeRequests = 0;
-  let historyRequests = 0;
+  const requests: string[] = [];
   const active = deferredResponse();
   server.use(
     http.post("*/graphql", async ({ request }) => {
       const { operationName } = (await request.clone().json()) as {
         operationName: string;
       };
-      if (operationName === "membersActiveLoansQuery") {
-        activeRequests++;
-        await active.response;
-      }
-      if (operationName === "membersHistoryQuery" && ++historyRequests === 1) {
-        return HttpResponse.json({
-          data: {
-            node: { __typename: "Member", id: "member-0", loanHistory: null },
-          },
-          errors: [{ message: "Unavailable", path: ["node", "loanHistory"] }],
+      requests.push(operationName);
+      if (operationName === "membersDetailQuery") {
+        return workshopResponse(request, async (field) => {
+          if (field === "loanHistory") throw new Error("Unavailable");
+          await active.response;
         });
       }
     }),
   );
-  renderApp();
-  await user.click(await screen.findByRole("link", { name: "Members" }));
-  await user.click(await screen.findByRole("link", { name: "Marcus Chen" }));
+  renderApp("/members/member-0");
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Couldn’t load borrowing history.",
   );
@@ -224,8 +217,7 @@ it("loads the two member loan lists independently and retries only failed histor
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Angle grinder")).toBeVisible();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(historyRequests).toBe(2);
-  expect(activeRequests).toBe(1);
+  expect(requests).toEqual(["membersDetailQuery", "membersHistoryQuery"]);
 });
 
 it("renders cached equipment while current loan and history load independently", async () => {
@@ -235,6 +227,7 @@ it("renders cached equipment while current loan and history load independently",
   const item = await screen.findByRole("link", { name: "Cordless drill" });
   const current = deferredResponse();
   const history = deferredResponse();
+  const initial = deferredResponse();
   const requests: string[] = [];
   server.use(
     http.post("*/graphql", async ({ request }) => {
@@ -242,9 +235,10 @@ it("renders cached equipment while current loan and history load independently",
         operationName: string;
       };
       requests.push(operationName);
-      await (operationName === "equipmentCurrentLoanQuery"
-        ? current.response
-        : history.response);
+      await initial.response;
+      return workshopResponse(request, (field) =>
+        field === "currentLoan" ? current.response : history.response,
+      );
     }),
   );
 
@@ -263,6 +257,7 @@ it("renders cached equipment while current loan and history load independently",
     const past = within(screen.getByRole("region", { name: "Loan history" }));
     expect(loan.getByRole("status")).toHaveTextContent("Loading current loan…");
     expect(past.getByRole("status")).toHaveTextContent("Loading loan history…");
+    initial.release();
     history.release();
     expect(await past.findByText("Marcus Chen")).toBeVisible();
     expect(loan.getByRole("status")).toBeInTheDocument();
@@ -276,11 +271,9 @@ it("renders cached equipment while current loan and history load independently",
     );
     expect(await screen.findAllByText("Marcus Chen")).toHaveLength(2);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(requests.sort()).toEqual([
-      "equipmentCurrentLoanQuery",
-      "equipmentHistoryQuery",
-    ]);
+    expect(requests).toEqual(["equipmentDetailQuery"]);
   } finally {
+    initial.release();
     current.release();
     history.release();
   }
@@ -296,26 +289,16 @@ it.each([
     renderApp();
     await user.click(await screen.findByRole("link", { name: "Equipment" }));
     const item = await screen.findByRole("link", { name: "Cordless drill" });
-    let attempts = 0;
-    let requests = 0;
+    const requests: string[] = [];
     server.use(
       http.post("*/graphql", async ({ request }) => {
         const { operationName } = (await request.clone().json()) as {
           operationName: string;
         };
-        requests++;
-        if (operationName === operation && ++attempts === 1) {
-          return HttpResponse.json({
-            data: {
-              node: {
-                __typename: "Equipment",
-                id: "equipment-0",
-                condition: "SERVICEABLE",
-                availability: "ON_LOAN",
-                [field]: null,
-              },
-            },
-            errors: [{ message: "Unavailable", path: ["node", field] }],
+        requests.push(operationName);
+        if (operationName === "equipmentDetailQuery") {
+          return workshopResponse(request, async (name) => {
+            if (name === field) throw new Error("Unavailable");
           });
         }
       }),
@@ -333,7 +316,59 @@ it.each([
     const retried = within(screen.getByRole("region", { name: failed }));
     expect(await retried.findByText("Marcus Chen")).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(requests).toBe(3);
-    expect(attempts).toBe(2);
+    expect(requests).toEqual(["equipmentDetailQuery", operation]);
+  },
+);
+
+it.each([
+  [
+    "/members/member-0",
+    "membersDetailQuery",
+    "membersHistoryQuery",
+    "Borrowing history",
+    "Angle grinder",
+    "Toolbox",
+  ],
+  [
+    "/equipment/equipment-2",
+    "equipmentDetailQuery",
+    "equipmentHistoryQuery",
+    "Loan history",
+    "Elena Ruiz",
+    "Oliver Evans",
+  ],
+])(
+  "refetches only history on %s and reuses both pages on Back and Forward",
+  async (path, detailQuery, historyQuery, title, first, last) => {
+    const user = userEvent.setup();
+    const requests: string[] = [];
+    const nextPage = deferredResponse();
+    server.use(
+      http.post("*/graphql", async ({ request }) => {
+        const { operationName } = (await request.clone().json()) as {
+          operationName: string;
+        };
+        requests.push(operationName);
+        if (operationName === historyQuery) await nextPage.response;
+      }),
+    );
+    const router = renderApp(path);
+    const history = within(await screen.findByRole("region", { name: title }));
+    await history.findByText(first);
+    const next = history.getByRole("button", { name: "Next page" });
+    try {
+      await user.click(next);
+      expect(await history.findByRole("status")).toHaveTextContent("Loading…");
+      expect(history.getByText(first)).toBeVisible();
+      expect(next).toBeDisabled();
+    } finally {
+      nextPage.release();
+    }
+    expect(await history.findByText(last)).toBeVisible();
+    await act(async () => router.history.back());
+    expect(await history.findByText(first)).toBeVisible();
+    await act(async () => router.history.forward());
+    expect(await history.findByText(last)).toBeVisible();
+    expect(requests).toEqual([detailQuery, historyQuery]);
   },
 );

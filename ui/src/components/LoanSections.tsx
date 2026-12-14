@@ -1,5 +1,12 @@
 import { CatchBoundary } from "@tanstack/react-router";
-import { Suspense, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  useState,
+  useRef,
+  useEffect,
+  useTransition,
+  type ReactNode,
+} from "react";
 import { graphql, useFragment } from "react-relay";
 import type { LoanSections_history$key } from "./__generated__/LoanSections_history.graphql";
 import { LoanTable, LoanTableSkeleton } from "./LoanTable";
@@ -21,7 +28,7 @@ export function LoanSection({
 }: {
   view: keyof typeof loanTitles;
   count?: number;
-  children: (attempt: number) => ReactNode;
+  children: ReactNode;
   after?: string;
 }) {
   const [attempt, setAttempt] = useState(0);
@@ -31,14 +38,7 @@ export function LoanSection({
       <CatchBoundary
         getResetKey={() => `${attempt}:${after ?? ""}`}
         errorComponent={() => (
-          <div className="panel p-6">
-            <p role="alert" className="mb-3">
-              Couldn’t load {title.toLowerCase()}.
-            </p>
-            <Button variant="outline" onClick={() => setAttempt(attempt + 1)}>
-              Try again
-            </Button>
-          </div>
+          <LoanError view={view} onRetry={() => setAttempt(attempt + 1)} />
         )}
       >
         <Suspense
@@ -52,7 +52,7 @@ export function LoanSection({
             </div>
           }
         >
-          {children(attempt)}
+          {children}
         </Suspense>
       </CatchBoundary>
     </section>
@@ -83,25 +83,40 @@ export function LoanHeading({
   );
 }
 
-export function queryOptions(attempt: number) {
-  return {
-    fetchKey: attempt,
-    fetchPolicy: attempt
-      ? ("network-only" as const)
-      : ("store-or-network" as const),
-  };
+export function LoanError({
+  view,
+  onRetry,
+}: {
+  view: keyof typeof loanTitles;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="panel p-6">
+      <p role="alert" className="mb-3">
+        Couldn’t load {loanTitles[view].toLowerCase()}.
+      </p>
+      <Button variant="outline" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  );
 }
 
 export function LoanHistory({
   view,
   history,
-  isPending,
+  initialAfter,
+  refetch,
   after,
   onChange,
 }: {
   view: "history" | "equipmentHistory";
   history: LoanSections_history$key | null | undefined;
-  isPending: boolean;
+  initialAfter?: string;
+  refetch: (
+    variables: { after: string | null },
+    options: { fetchPolicy: "store-or-network" | "network-only" },
+  ) => void;
   after?: string;
   onChange: (after?: string) => void;
 }) {
@@ -123,7 +138,26 @@ export function LoanHistory({
     `,
     history,
   );
-  if (!data) throw new Error(`${loanTitles[view]} unavailable`);
+  // Follow the URL for pagination, including browser Back and Forward.
+  const cursor = useRef(initialAfter);
+  const [isPending, startTransition] = useTransition();
+  useEffect(() => {
+    if (cursor.current === after) return;
+    cursor.current = after;
+    startTransition(() => {
+      refetch({ after: after ?? null }, { fetchPolicy: "store-or-network" });
+    });
+  }, [after, refetch]);
+
+  if (!data)
+    return (
+      <LoanError
+        view={view}
+        onRetry={() =>
+          refetch({ after: after ?? null }, { fetchPolicy: "network-only" })
+        }
+      />
+    );
   return (
     <PaginatedTable
       isPending={isPending}

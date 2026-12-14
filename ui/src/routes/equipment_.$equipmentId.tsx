@@ -1,19 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import { useState } from "react";
+import { graphql, useLazyLoadQuery, useRefetchableFragment } from "react-relay";
 import toolsArt from "@/art/tools.svg";
 import { DetailHeader } from "@/components/DetailHeader";
 import {
   LoanHeading,
   LoanHistory,
   LoanSection,
-  queryOptions,
+  LoanError,
 } from "@/components/LoanSections";
 import { LoanTable } from "@/components/LoanTable";
-import { pageSearch, useDeferredPage } from "@/components/Pagination";
+import { pageSearch } from "@/components/Pagination";
 import type { equipmentDetailQuery } from "./__generated__/equipmentDetailQuery.graphql";
-import type { equipmentCurrentLoanQuery } from "./__generated__/equipmentCurrentLoanQuery.graphql";
+import type { equipment_current$key } from "./__generated__/equipment_current.graphql";
+import type { equipment_history$key } from "./__generated__/equipment_history.graphql";
 import type { equipmentHistoryQuery } from "./__generated__/equipmentHistoryQuery.graphql";
+import { deferredQueryOptions } from "@/lib/relay";
 
 export const Route = createFileRoute("/equipment_/$equipmentId")({
   validateSearch: (
@@ -30,6 +33,7 @@ export const Route = createFileRoute("/equipment_/$equipmentId")({
         : undefined,
     q: typeof search.q === "string" ? search.q : undefined,
   }),
+  remountDeps: ({ params }) => params.equipmentId,
   component: EquipmentDetail,
 });
 
@@ -49,9 +53,11 @@ const conditions = {
 function EquipmentDetail() {
   const { equipmentId } = Route.useParams();
   const { equipmentAfter, q, after } = Route.useSearch();
+  // Later cursor changes refetch only the history fragment.
+  const [initialAfter] = useState(after);
   const { node } = useLazyLoadQuery<equipmentDetailQuery>(
     graphql`
-      query equipmentDetailQuery($id: ID!) @throwOnFieldError {
+      query equipmentDetailQuery($id: ID!, $after: String) @throwOnFieldError {
         node(id: $id) {
           ... on Equipment @alias(as: "item") {
             id
@@ -62,11 +68,14 @@ function EquipmentDetail() {
             }
             condition
             availability
+            ...equipment_current @defer
+            ...equipment_history @defer
           }
         }
       }
     `,
-    { id: equipmentId },
+    { id: equipmentId, after: initialAfter },
+    deferredQueryOptions,
   );
   const item = node?.item;
 
@@ -119,12 +128,10 @@ function EquipmentDetail() {
               view="current"
               count={item.availability === "ON_LOAN" ? 1 : 0}
             >
-              {(attempt) => <CurrentLoan id={item.id} attempt={attempt} />}
+              <CurrentLoan item={item} />
             </LoanSection>
             <LoanSection view="equipmentHistory" after={after}>
-              {(attempt) => (
-                <History id={item.id} after={after} attempt={attempt} />
-              )}
+              <History item={item} initialAfter={initialAfter} />
             </LoanSection>
           </div>
         </>
@@ -133,28 +140,29 @@ function EquipmentDetail() {
   );
 }
 
-function CurrentLoan({ id, attempt }: { id: string; attempt: number }) {
-  const { node } = useLazyLoadQuery<equipmentCurrentLoanQuery>(
+function CurrentLoan({ item }: { item: equipment_current$key }) {
+  const [data, refetch] = useRefetchableFragment(
     graphql`
-      query equipmentCurrentLoanQuery($id: ID!) @throwOnFieldError {
-        node(id: $id) {
-          ... on Equipment @alias(as: "item") {
-            condition
-            availability
-            currentLoan {
-              id
-              ...LoanTable_loan
-            }
-          }
+      fragment equipment_current on Equipment
+      @refetchable(queryName: "equipmentCurrentLoanQuery") {
+        currentLoan @catch(to: RESULT) {
+          id
+          ...LoanTable_loan
         }
       }
     `,
-    { id },
-    queryOptions(attempt),
+    item,
   );
-  const item = node?.item;
-  if (!item) throw new Error("Current loan unavailable");
-  const edges = item.currentLoan ? [{ node: item.currentLoan }] : [];
+  if (!data.currentLoan.ok || data.currentLoan.value === undefined)
+    return (
+      <LoanError
+        view="current"
+        onRetry={() => refetch({}, { fetchPolicy: "network-only" })}
+      />
+    );
+  const edges = data.currentLoan.value
+    ? [{ node: data.currentLoan.value }]
+    : [];
   return (
     <div className="panel">
       <LoanHeading view="current" count={edges.length} />
@@ -163,40 +171,36 @@ function CurrentLoan({ id, attempt }: { id: string; attempt: number }) {
   );
 }
 
-const historyQuery = graphql`
-  query equipmentHistoryQuery($id: ID!, $after: String) {
-    node(id: $id) {
-      ... on Equipment @alias(as: "item") {
+function History({
+  item,
+  initialAfter,
+}: {
+  item: equipment_history$key;
+  initialAfter?: string;
+}) {
+  const navigate = Route.useNavigate();
+  const { after } = Route.useSearch();
+  const [data, refetch] = useRefetchableFragment<
+    equipmentHistoryQuery,
+    equipment_history$key
+  >(
+    graphql`
+      fragment equipment_history on Equipment
+      @refetchable(queryName: "equipmentHistoryQuery") {
         loanHistory(first: 10, after: $after) {
           ...LoanSections_history
         }
       }
-    }
-  }
-`;
-
-function History({
-  id,
-  after,
-  attempt,
-}: {
-  id: string;
-  after?: string;
-  attempt: number;
-}) {
-  const navigate = Route.useNavigate();
-  const { page, isPending } = useDeferredPage(historyQuery, { id, after });
-  const { node } = useLazyLoadQuery<equipmentHistoryQuery>(
-    historyQuery,
-    page,
-    queryOptions(attempt),
+    `,
+    item,
   );
   return (
     <LoanHistory
       view="equipmentHistory"
-      history={node?.item?.loanHistory}
-      isPending={isPending}
-      after={page.after}
+      history={data.loanHistory}
+      refetch={refetch}
+      initialAfter={initialAfter}
+      after={after}
       onChange={(after) =>
         navigate({ search: (prev) => ({ ...prev, after }), resetScroll: false })
       }

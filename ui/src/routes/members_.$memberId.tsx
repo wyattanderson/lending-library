@@ -1,20 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import { useState } from "react";
+import { graphql, useLazyLoadQuery, useRefetchableFragment } from "react-relay";
 import membersArt from "@/art/members.svg";
 import { LoanTable } from "@/components/LoanTable";
-import { pageSearch, useDeferredPage } from "@/components/Pagination";
+import { pageSearch } from "@/components/Pagination";
 import {
   LoanSection,
   LoanHeading,
   LoanHistory,
-  queryOptions,
+  LoanError,
 } from "@/components/LoanSections";
 import { DetailHeader } from "@/components/DetailHeader";
 import type { membersDetailQuery } from "./__generated__/membersDetailQuery.graphql";
-import type { membersCachedCountQuery } from "./__generated__/membersCachedCountQuery.graphql";
-import type { membersActiveLoansQuery } from "./__generated__/membersActiveLoansQuery.graphql";
+import type { members_active$key } from "./__generated__/members_active.graphql";
+import type { members_history$key } from "./__generated__/members_history.graphql";
 import type { membersHistoryQuery } from "./__generated__/membersHistoryQuery.graphql";
+import { deferredQueryOptions } from "@/lib/relay";
 
 export const Route = createFileRoute("/members_/$memberId")({
   validateSearch: (search): { after?: string; membersAfter?: string } => ({
@@ -22,42 +24,34 @@ export const Route = createFileRoute("/members_/$memberId")({
     membersAfter:
       typeof search.membersAfter === "string" ? search.membersAfter : undefined,
   }),
+  remountDeps: ({ params }) => params.memberId,
   component: MemberDetail,
 });
 
 function MemberDetail() {
   const { memberId } = Route.useParams();
   const { membersAfter, after } = Route.useSearch();
+  // Later cursor changes refetch only the history fragment.
+  const [initialAfter] = useState(after);
   const { node } = useLazyLoadQuery<membersDetailQuery>(
     graphql`
-      query membersDetailQuery($id: ID!) @throwOnFieldError {
+      query membersDetailQuery($id: ID!, $after: String) @throwOnFieldError {
         node(id: $id) {
           ... on Member @alias(as: "member") {
             id
             name
             status
+            activeLoanCount
+            ...members_active @defer
+            ...members_history @defer
           }
         }
       }
     `,
-    { id: memberId },
+    { id: memberId, after: initialAfter },
+    deferredQueryOptions,
   );
   const member = node?.member;
-  // The directory already has this count. A direct visit can wait for the
-  // active loans response instead of making the header depend on it.
-  const cached = useLazyLoadQuery<membersCachedCountQuery>(
-    graphql`
-      query membersCachedCountQuery($id: ID!) {
-        node(id: $id) {
-          ... on Member @alias(as: "member") {
-            activeLoanCount
-          }
-        }
-      }
-    `,
-    { id: memberId },
-    { fetchPolicy: "store-only" },
-  );
 
   return (
     <>
@@ -85,16 +79,11 @@ function MemberDetail() {
             key={member.id}
             className="grid items-start gap-6 lg:grid-cols-[1fr_1.75fr]"
           >
-            <LoanSection
-              view="active"
-              count={cached.node?.member?.activeLoanCount}
-            >
-              {(attempt) => <ActiveLoans id={member.id} attempt={attempt} />}
+            <LoanSection view="active" count={member.activeLoanCount}>
+              <ActiveLoans member={member} />
             </LoanSection>
             <LoanSection view="history" after={after}>
-              {(attempt) => (
-                <History id={member.id} after={after} attempt={attempt} />
-              )}
+              <History member={member} initialAfter={initialAfter} />
             </LoanSection>
           </div>
         </>
@@ -103,30 +92,32 @@ function MemberDetail() {
   );
 }
 
-function ActiveLoans({ id, attempt }: { id: string; attempt: number }) {
-  const { node } = useLazyLoadQuery<membersActiveLoansQuery>(
+function ActiveLoans({ member }: { member: members_active$key }) {
+  const [data, refetch] = useRefetchableFragment(
     graphql`
-      query membersActiveLoansQuery($id: ID!) {
-        node(id: $id) {
-          ... on Member @alias(as: "member") {
-            activeLoans(first: 5) {
-              totalCount
-              edges {
-                node {
-                  id
-                  ...LoanTable_loan
-                }
-              }
+      fragment members_active on Member
+      @refetchable(queryName: "membersActiveLoansQuery") {
+        activeLoans(first: 5) {
+          totalCount
+          edges {
+            node {
+              id
+              ...LoanTable_loan
             }
           }
         }
       }
     `,
-    { id },
-    queryOptions(attempt),
+    member,
   );
-  if (!node?.member?.activeLoans) throw new Error("Active loans unavailable");
-  const { edges, totalCount } = node.member.activeLoans;
+  if (!data.activeLoans)
+    return (
+      <LoanError
+        view="active"
+        onRetry={() => refetch({}, { fetchPolicy: "network-only" })}
+      />
+    );
+  const { edges, totalCount } = data.activeLoans;
   return (
     <div className="panel">
       <LoanHeading view="active" count={totalCount} />
@@ -135,40 +126,36 @@ function ActiveLoans({ id, attempt }: { id: string; attempt: number }) {
   );
 }
 
-const historyQuery = graphql`
-  query membersHistoryQuery($id: ID!, $after: String) {
-    node(id: $id) {
-      ... on Member @alias(as: "member") {
+function History({
+  member,
+  initialAfter,
+}: {
+  member: members_history$key;
+  initialAfter?: string;
+}) {
+  const navigate = Route.useNavigate();
+  const { after } = Route.useSearch();
+  const [data, refetch] = useRefetchableFragment<
+    membersHistoryQuery,
+    members_history$key
+  >(
+    graphql`
+      fragment members_history on Member
+      @refetchable(queryName: "membersHistoryQuery") {
         loanHistory(first: 10, after: $after) {
           ...LoanSections_history
         }
       }
-    }
-  }
-`;
-
-function History({
-  id,
-  after,
-  attempt,
-}: {
-  id: string;
-  after?: string;
-  attempt: number;
-}) {
-  const navigate = Route.useNavigate();
-  const { page, isPending } = useDeferredPage(historyQuery, { id, after });
-  const { node } = useLazyLoadQuery<membersHistoryQuery>(
-    historyQuery,
-    page,
-    queryOptions(attempt),
+    `,
+    member,
   );
   return (
     <LoanHistory
       view="history"
-      history={node?.member?.loanHistory}
-      isPending={isPending}
-      after={page.after}
+      history={data.loanHistory}
+      refetch={refetch}
+      initialAfter={initialAfter}
+      after={after}
       onChange={(after) =>
         navigate({ search: (prev) => ({ ...prev, after }), resetScroll: false })
       }
