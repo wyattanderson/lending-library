@@ -36,8 +36,8 @@ fixtures and leaves the SQLite database untouched.
 When running the binary directly, run `mise run db:migrate` first. The service
 opens an existing file relative to its working directory. Set
 `LENDING_LIBRARY_DATABASE__PATH` to override the path for both Atlas and the
-service. The service also reads `database.path` from YAML. If using that
-setting, point Atlas at the same file with the environment variable. The
+service. If you set `database.path` in YAML or pass `serve --database-path`,
+point Atlas at the same file with the environment variable. The
 systemd unit uses `/var/lib/lending-library` as its working directory.
 
 Edit [schema.hcl](internal/store/schema.hcl) for table changes and

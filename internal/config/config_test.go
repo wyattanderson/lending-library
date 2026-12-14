@@ -80,6 +80,22 @@ func TestLoadPrecedence(t *testing.T) {
 			wantDatabase: "file.db",
 		},
 		{
+			name: "explicit defaults override environment and file",
+			args: []string{
+				"--config", path,
+				"--database-path", "lending-library.db",
+				"--http.listen", "127.0.0.1:8080",
+				"--logging.level", "info",
+				"--production",
+				"--tracing=false",
+			},
+			databaseEnv:  "env.db",
+			want:         "info",
+			wantListen:   "127.0.0.1:8080",
+			wantDatabase: "lending-library.db",
+			wantProd:     true,
+		},
+		{
 			name:         "explicit empty flag",
 			args:         []string{"--log-level=", "--listen="},
 			environment:  "error",
