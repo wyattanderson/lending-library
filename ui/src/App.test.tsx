@@ -36,7 +36,7 @@ function deferredResponse() {
   return { response, release };
 }
 
-it("renders a schema-backed overview and opens a loan from its Relay fragment", async () => {
+it("opens an overdue loan from the overview using the cached Relay data", async () => {
   const user = userEvent.setup();
   renderApp();
   expect(
@@ -46,11 +46,77 @@ it("renders a schema-backed overview and opens a loan from its Relay fragment", 
     "href",
     "/loans?filter=OVERDUE",
   );
-  await user.click(screen.getByRole("button", { name: "Cordless drill" }));
-  expect(screen.getByRole("dialog")).toHaveTextContent("Marcus Chen");
-  await user.keyboard("{Escape}");
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  const requests = vi.fn();
+  server.use(
+    http.post("*/graphql", () => {
+      requests();
+    }),
+  );
+  await user.click(screen.getByRole("link", { name: "Cordless drill" }));
+  expect(
+    await screen.findByRole("heading", { name: "Loan details" }),
+  ).toBeVisible();
+  expect(screen.getByText("Loan ID · loan-0")).toBeVisible();
+  expect(screen.getByText("Overdue")).toBeVisible();
+  expect(screen.getByText("EQ-1042")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Cordless drill" })).toHaveAttribute(
+    "href",
+    "/equipment/equipment-0",
+  );
+  expect(screen.getByRole("link", { name: "Marcus Chen" })).toHaveAttribute(
+    "href",
+    "/members/member-0",
+  );
+  expect(
+    screen.getByRole("link", { name: "Back to overview" }),
+  ).toHaveAttribute("href", "/");
+  expect(requests).not.toHaveBeenCalled();
 });
+
+it("links recent activity to the current loan record", async () => {
+  const user = userEvent.setup();
+  renderApp();
+  await user.click(
+    await screen.findByRole("link", { name: /Sarah Kim checked out Jigsaw/ }),
+  );
+  expect(await screen.findByText("Loan ID · loan-5")).toBeVisible();
+  expect(screen.getByText("Active")).toBeVisible();
+  expect(screen.getByText("Not returned")).toBeVisible();
+});
+
+it("loads a returned loan directly with all three timestamps", async () => {
+  renderApp("/loans/loan-6");
+  expect(await screen.findByText("Loan ID · loan-6")).toBeVisible();
+  expect(screen.getByText("Returned")).toBeVisible();
+  const dates = within(screen.getByLabelText("Loan dates"));
+  for (const label of ["Checked out", "Due date", "Return date"]) {
+    const timestamp = dates
+      .getByText(label)
+      .nextElementSibling?.querySelector("time");
+    expect(timestamp).toHaveAttribute(
+      "datetime",
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+    );
+  }
+  expect(screen.getByRole("link", { name: "Back to loans" })).toHaveAttribute(
+    "href",
+    "/loans",
+  );
+});
+
+it.each(["missing", "member-0", "equipment-0"])(
+  "treats %s as a missing loan",
+  async (id) => {
+    renderApp(`/loans/${id}`);
+    expect(
+      await screen.findByRole("heading", { name: "Loan not found" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Back to loans" })).toHaveAttribute(
+      "href",
+      "/loans",
+    );
+  },
+);
 
 it("keeps the current rows visible and disables pagination until the next page loads", async () => {
   const user = userEvent.setup();
@@ -224,6 +290,7 @@ it("renders cached equipment while current loan and history load independently",
   const user = userEvent.setup();
   renderApp();
   await user.click(await screen.findByRole("link", { name: "Equipment" }));
+  await screen.findByRole("heading", { name: "Equipment" });
   const item = await screen.findByRole("link", { name: "Cordless drill" });
   const current = deferredResponse();
   const history = deferredResponse();
@@ -288,6 +355,7 @@ it.each([
     const user = userEvent.setup();
     renderApp();
     await user.click(await screen.findByRole("link", { name: "Equipment" }));
+    await screen.findByRole("heading", { name: "Equipment" });
     const item = await screen.findByRole("link", { name: "Cordless drill" });
     const requests: string[] = [];
     server.use(

@@ -50,6 +50,7 @@ function Overview() {
             kind
             occurredAt
             loan {
+              id
               borrower {
                 name
               }
@@ -130,7 +131,7 @@ function Overview() {
               </Link>
             </Button>
           </div>
-          <LoanTable edges={loans.edges} />
+          <LoanTable edges={loans.edges} view="overview" />
         </section>
         <section className="panel p-5 sm:p-6">
           <h2>Recent activity</h2>
@@ -151,7 +152,12 @@ function Overview() {
                   >
                     <Icon className="size-[18px]" />
                   </span>
-                  <div className="text-sm leading-5">
+                  <Link
+                    to="/loans/$loanId"
+                    params={{ loanId: loan.id }}
+                    search={{ from: "overview" }}
+                    className="text-sm leading-5 hover:text-primary hover:underline"
+                  >
                     <strong className="font-semibold">
                       {loan.borrower.name}
                     </strong>{" "}
@@ -170,7 +176,7 @@ function Overview() {
                         minute: "2-digit",
                       })}
                     </time>
-                  </div>
+                  </Link>
                 </li>
               );
             })}

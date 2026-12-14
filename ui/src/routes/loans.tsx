@@ -6,15 +6,13 @@ import {
   pageSearch,
   useDeferredPage,
 } from "@/components/Pagination";
+import { loanFilters, type LoanFilter } from "@/lib/loans";
 import type { loansQuery } from "./__generated__/loansQuery.graphql";
 
-const filters = ["ALL", "ACTIVE", "OVERDUE", "RETURNED"] as const;
-type Filter = (typeof filters)[number];
-
 export const Route = createFileRoute("/loans")({
-  validateSearch: (search): { filter?: Filter; after?: string } => ({
+  validateSearch: (search): { filter?: LoanFilter; after?: string } => ({
     ...pageSearch(search),
-    filter: filters.find((filter) => filter === search.filter),
+    filter: loanFilters.find((filter) => filter === search.filter),
   }),
   component: Loans,
 });
@@ -46,7 +44,7 @@ function Loans() {
       <div className="page-heading">
         <h1>Loans</h1>
         <nav aria-label="Filter loans" className="flex gap-1 text-sm">
-          {filters.map((value) => (
+          {loanFilters.map((value) => (
             <Link
               key={value}
               to="/loans"

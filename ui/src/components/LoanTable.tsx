@@ -1,31 +1,27 @@
-import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronRight, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { graphql, useFragment } from "react-relay";
 import type { LoanTable_loan$key } from "./__generated__/LoanTable_loan.graphql";
-import { Button } from "./ui/button";
+import { loanDate } from "@/lib/loans";
 
-const date = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
+const views = {
+  overview: { from: "overview", empty: "No overdue loans." },
+  loans: { from: undefined, empty: "No matching loans." },
+  active: { from: "member", empty: "No active loans." },
+  history: { from: "member", empty: "No borrowing history." },
+  current: { from: "equipment", empty: "No current loan." },
+  equipmentHistory: { from: "equipment", empty: "No loan history." },
+} as const;
 
-type LoanView = "loans" | "active" | "history" | "current" | "equipmentHistory";
+type LoanView = keyof typeof views;
 
 function loanColumns(view: LoanView) {
   return {
-    showBorrower: view === "current" || view === "equipmentHistory",
+    list: view === "loans" || view === "overview",
+    showBorrower: views[view].from === "equipment",
     history: view === "history" || view === "equipmentHistory",
   };
 }
-
-const emptyMessage = {
-  loans: "No matching loans.",
-  active: "No active loans.",
-  history: "No borrowing history.",
-  current: "No current loan.",
-  equipmentHistory: "No loan history.",
-};
 
 export function LoanTable({
   edges,
@@ -36,7 +32,7 @@ export function LoanTable({
 }) {
   if (!edges.length)
     return (
-      <p className="border-t p-6 text-muted-foreground">{emptyMessage[view]}</p>
+      <p className="border-t p-6 text-muted-foreground">{views[view].empty}</p>
     );
   return (
     <table className="data-table">
@@ -51,12 +47,12 @@ export function LoanTable({
 }
 
 function LoanTableHead({ view }: { view: LoanView }) {
-  const { showBorrower, history } = loanColumns(view);
+  const { list, showBorrower, history } = loanColumns(view);
   return (
     <thead>
       <tr>
         <th>{showBorrower ? "Borrower" : "Equipment"}</th>
-        {(history || view === "loans") && (
+        {(history || list) && (
           <th className="hidden sm:table-cell">
             {history ? "Checked out" : "Borrower"}
           </th>
@@ -74,7 +70,7 @@ export function LoanTableSkeleton({
   view,
   rows,
 }: {
-  view: Exclude<LoanView, "loans">;
+  view: Exclude<LoanView, "loans" | "overview">;
   rows: number;
 }) {
   if (rows === 0)
@@ -110,90 +106,65 @@ export function LoanTableSkeleton({
 }
 
 function LoanRow({ loan, view }: { loan: LoanTable_loan$key; view: LoanView }) {
-  const { showBorrower, history } = loanColumns(view);
-  const { equipment, borrower, checkedOutAt, dueAt, isOverdue, returnedAt } =
-    useFragment(
-      graphql`
-        fragment LoanTable_loan on Loan {
-          equipment {
-            name
-            assetTag
-          }
-          borrower {
-            name
-          }
-          checkedOutAt
-          dueAt
-          isOverdue
-          returnedAt
+  const { list, showBorrower, history } = loanColumns(view);
+  const {
+    id,
+    equipment,
+    borrower,
+    checkedOutAt,
+    dueAt,
+    isOverdue,
+    returnedAt,
+  } = useFragment(
+    graphql`
+      fragment LoanTable_loan on Loan {
+        id
+        equipment {
+          name
+          assetTag
         }
-      `,
-      loan,
-    );
-  const due = date.format(new Date(dueAt));
+        borrower {
+          name
+        }
+        checkedOutAt
+        dueAt
+        isOverdue
+        returnedAt
+      }
+    `,
+    loan,
+  );
+  const due = loanDate.format(new Date(dueAt));
   const checkedOut = (
-    <time dateTime={checkedOutAt}>{date.format(new Date(checkedOutAt))}</time>
+    <time dateTime={checkedOutAt}>
+      {loanDate.format(new Date(checkedOutAt))}
+    </time>
   );
   return (
     <tr className="relative hover:bg-muted/60">
       <td>
-        <Dialog.Root>
-          <Dialog.Trigger className="cursor-pointer text-left font-semibold after:absolute after:inset-0">
-            {showBorrower ? borrower.name : equipment.name}
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 bg-black/35" />
-            <Dialog.Content className="panel fixed top-1/2 left-1/2 w-[min(24rem,90vw)] -translate-1/2 p-6">
-              <Dialog.Title className="text-xl font-semibold">
-                {equipment.name}
-              </Dialog.Title>
-              <Dialog.Description className="text-muted-foreground">
-                {equipment.assetTag} · Loan details
-              </Dialog.Description>
-              <dl className="mt-5 grid grid-cols-2 gap-3 border-t pt-5 text-sm">
-                <dt>Borrower</dt>
-                <dd>{borrower.name}</dd>
-                <dt>Checked out</dt>
-                <dd>{checkedOut}</dd>
-                <dt>Due date</dt>
-                <dd>{due}</dd>
-                <dt>Status</dt>
-                <dd>
-                  {returnedAt
-                    ? "Returned " + date.format(new Date(returnedAt))
-                    : isOverdue
-                      ? "Overdue"
-                      : "Active"}
-                </dd>
-              </dl>
-              <Dialog.Close asChild>
-                <Button
-                  variant="ghost"
-                  aria-label="Close"
-                  className="absolute right-4 top-4"
-                >
-                  <X />
-                </Button>
-              </Dialog.Close>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+        <Link
+          to="/loans/$loanId"
+          params={{ loanId: id }}
+          search={(prev) => ({ ...prev, from: views[view].from })}
+          className="font-semibold after:absolute after:inset-0 hover:underline"
+        >
+          {showBorrower ? borrower.name : equipment.name}
+        </Link>
         <span className="block text-xs mt-1 text-muted-foreground">
           {!showBorrower && (
-            <span className={view === "loans" ? "hidden sm:inline" : undefined}>
+            <span className={list ? "hidden sm:inline" : undefined}>
               {equipment.assetTag}
             </span>
           )}
           {view === "current" && <>Out {checkedOut}</>}
-          {view === "loans" && (
-            <span className="sm:hidden">{borrower.name}</span>
-          )}
+          {list && <span className="sm:hidden">{borrower.name}</span>}
           {history && (
             <span className="block mt-1 sm:hidden">Out {checkedOut}</span>
           )}
         </span>
       </td>
-      {(history || view === "loans") && (
+      {(history || list) && (
         <td className="hidden sm:table-cell">
           {history ? checkedOut : borrower.name}
         </td>
@@ -202,7 +173,7 @@ function LoanRow({ loan, view }: { loan: LoanTable_loan$key; view: LoanView }) {
         <td>
           {returnedAt ? (
             <time dateTime={returnedAt}>
-              {date.format(new Date(returnedAt))}
+              {loanDate.format(new Date(returnedAt))}
             </time>
           ) : (
             <span

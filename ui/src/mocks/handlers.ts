@@ -83,6 +83,7 @@ function workshop() {
       equipment[i].availability = "ON_LOAN";
     }
     return {
+      __typename: "Loan",
       id: `loan-${i}`,
       equipment: equipment[i],
       borrower: members[i],
@@ -97,6 +98,7 @@ function workshop() {
   const pastLoans = equipment.slice(7, 18).map((item, i) => {
     const age = (i + 1) * 21;
     return {
+      __typename: "Loan",
       id: `past-loan-${i}`,
       equipment: item,
       borrower: members[0],
@@ -151,7 +153,10 @@ function workshop() {
     };
   };
   return {
-    node: (args: { id: string }) => member(args) ?? equipmentItem(args),
+    node: (args: { id: string }) =>
+      member(args) ??
+      equipmentItem(args) ??
+      loans.find((loan) => loan.id === args.id),
     overview: {
       id: "workshop",
       equipmentCount: equipment.length,
