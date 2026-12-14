@@ -17,7 +17,7 @@ Frontend tasks install locked dependencies and generate the files they need.
 ```sh
 mise trust
 mise install
-mise run ui:demo       # run the read-only workshop with sample data
+mise run ui:demo       # run the in-memory workshop with sample data
 mise run build         # build the production binary into bin/
 mise run run           # run the service in development mode
 mise run test          # run tests with the race detector
@@ -65,8 +65,14 @@ commit each loan change and its activity together.
 
 Run `mise run ui:demo` and open the URL printed by Vite. This mode uses MSW
 and GraphQL.js to execute the UI queries against a small in-memory workshop.
-Explore the overview, search equipment, page through members, or filter loans
-and select an item to see loan details.
+On an available item's detail page, choose **New loan** and search by member
+name or exact ID. Suspended members and members with five open loans appear
+with a reason they can't borrow. The calendar defaults to seven days from
+today. Loans are due at the end of the selected day in the browser's time zone.
+
+Choose **Return item** on the equipment or active loan page to confirm a
+return. Select **Under maintenance** if the item needs repair before its
+next loan. Reloading the demo resets the sample data.
 
 The app in [ui/](ui/) uses React 19, React Compiler, strict TypeScript, Vite 8,
 Tailwind CSS 4, and Radix with a shadcn/ui component setup. TanStack Router owns

@@ -59,10 +59,16 @@ func (q *Queries) ActiveLoanCountsByMemberIDs(ctx context.Context, ids []int64) 
 
 const countMembers = `-- name: CountMembers :one
 SELECT count(*) FROM members
+WHERE instr(lower(name), lower(CAST(?1 AS TEXT))) > 0 OR id = ?2
 `
 
-func (q *Queries) CountMembers(ctx context.Context) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countMembers)
+type CountMembersParams struct {
+	Search   string
+	MemberID sql.NullInt64
+}
+
+func (q *Queries) CountMembers(ctx context.Context, arg CountMembersParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countMembers, arg.Search, arg.MemberID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -81,19 +87,28 @@ func (q *Queries) GetMember(ctx context.Context, id int64) (Member, error) {
 
 const listMembers = `-- name: ListMembers :many
 SELECT id, name, status FROM members
-WHERE CAST(?1 AS INTEGER) IS NULL OR (name, id) > (CAST(?2 AS TEXT), ?1)
+WHERE (instr(lower(name), lower(CAST(?1 AS TEXT))) > 0 OR id = ?2)
+  AND (CAST(?3 AS INTEGER) IS NULL OR (name, id) > (CAST(?4 AS TEXT), ?3))
 ORDER BY name, id
-LIMIT ?3
+LIMIT ?5
 `
 
 type ListMembersParams struct {
+	Search    string
+	MemberID  sql.NullInt64
 	AfterID   sql.NullInt64
 	AfterName string
 	PageSize  int64
 }
 
 func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]Member, error) {
-	rows, err := q.db.QueryContext(ctx, listMembers, arg.AfterID, arg.AfterName, arg.PageSize)
+	rows, err := q.db.QueryContext(ctx, listMembers,
+		arg.Search,
+		arg.MemberID,
+		arg.AfterID,
+		arg.AfterName,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

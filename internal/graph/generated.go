@@ -176,7 +176,7 @@ type ComplexityRoot struct {
 	Mutation struct {
 		CheckOutEquipment func(childComplexity int, input model.CheckOutEquipmentInput) int
 		ExtendLoan        func(childComplexity int, input model.ExtendLoanInput) int
-		ReturnLoan        func(childComplexity int, loanID string) int
+		ReturnLoan        func(childComplexity int, loanID string, condition *model.EquipmentCondition) int
 		SetMemberStatus   func(childComplexity int, memberID string, status model.MemberStatus) int
 		UpdateEquipment   func(childComplexity int, input model.UpdateEquipmentInput) int
 	}
@@ -198,9 +198,10 @@ type ComplexityRoot struct {
 		Equipment     func(childComplexity int, search *string, categoryID *string, availability *model.EquipmentAvailability, first int32, after *string) int
 		EquipmentItem func(childComplexity int, id string) int
 		Loan          func(childComplexity int, id string) int
+		LoanLimit     func(childComplexity int) int
 		Loans         func(childComplexity int, filter model.LoanFilter, first int32, after *string) int
 		Member        func(childComplexity int, id string) int
-		Members       func(childComplexity int, first int32, after *string) int
+		Members       func(childComplexity int, search *string, first int32, after *string) int
 		Node          func(childComplexity int, id string) int
 		Overview      func(childComplexity int) int
 	}
@@ -256,7 +257,7 @@ type MemberResolver interface {
 }
 type MutationResolver interface {
 	CheckOutEquipment(ctx context.Context, input model.CheckOutEquipmentInput) (model.CheckOutEquipmentResult, error)
-	ReturnLoan(ctx context.Context, loanID string) (model.ReturnLoanResult, error)
+	ReturnLoan(ctx context.Context, loanID string, condition *model.EquipmentCondition) (model.ReturnLoanResult, error)
 	ExtendLoan(ctx context.Context, input model.ExtendLoanInput) (model.ExtendLoanResult, error)
 	UpdateEquipment(ctx context.Context, input model.UpdateEquipmentInput) (model.UpdateEquipmentResult, error)
 	SetMemberStatus(ctx context.Context, memberID string, status model.MemberStatus) (model.SetMemberStatusResult, error)
@@ -267,7 +268,8 @@ type QueryResolver interface {
 	Categories(ctx context.Context) ([]*model.Category, error)
 	Equipment(ctx context.Context, search *string, categoryID *string, availability *model.EquipmentAvailability, first int32, after *string) (*model.EquipmentConnection, error)
 	EquipmentItem(ctx context.Context, id string) (*model.Equipment, error)
-	Members(ctx context.Context, first int32, after *string) (*model.MemberConnection, error)
+	Members(ctx context.Context, search *string, first int32, after *string) (*model.MemberConnection, error)
+	LoanLimit(ctx context.Context) (int32, error)
 	Member(ctx context.Context, id string) (*model.Member, error)
 	Loans(ctx context.Context, filter model.LoanFilter, first int32, after *string) (*model.LoanConnection, error)
 	Loan(ctx context.Context, id string) (*model.Loan, error)
@@ -749,7 +751,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.ReturnLoan(childComplexity, args["loanId"].(string)), true
+		return e.ComplexityRoot.Mutation.ReturnLoan(childComplexity, args["loanId"].(string), args["condition"].(*model.EquipmentCondition)), true
 	case "Mutation.setMemberStatus":
 		if e.ComplexityRoot.Mutation.SetMemberStatus == nil {
 			break
@@ -851,6 +853,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Loan(childComplexity, args["id"].(string)), true
+	case "Query.loanLimit":
+		if e.ComplexityRoot.Query.LoanLimit == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.LoanLimit(childComplexity), true
 	case "Query.loans":
 		if e.ComplexityRoot.Query.Loans == nil {
 			break
@@ -883,7 +891,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.Members(childComplexity, args["first"].(int32), args["after"].(*string)), true
+		return e.ComplexityRoot.Query.Members(childComplexity, args["search"].(*string), args["first"].(int32), args["after"].(*string)), true
 	case "Query.node":
 		if e.ComplexityRoot.Query.Node == nil {
 			break
@@ -1100,8 +1108,10 @@ type Query {
   ): EquipmentConnection!
   equipmentItem(id: ID!): Equipment
 
-  """Ordered by name, then ID."""
-  members(first: Int! = 20, after: String): MemberConnection!
+  """Search by part of a name or an exact member ID. Ordered by name, then ID."""
+  members(search: String, first: Int! = 20, after: String): MemberConnection!
+  """Maximum number of active loans per member, including overdue loans."""
+  loanLimit: Int!
   member(id: ID!): Member
 
   """Use OVERDUE for the overview's list of past-due loans."""
@@ -1273,8 +1283,8 @@ type Mutation {
   The due time must be in the future.
   """
   checkOutEquipment(input: CheckOutEquipmentInput!): CheckOutEquipmentResult!
-  """Record the return time on the server. The loan stays in both histories."""
-  returnLoan(loanId: ID!): ReturnLoanResult!
+  """Record the return and optionally change the item's condition in one transaction."""
+  returnLoan(loanId: ID!, condition: EquipmentCondition): ReturnLoanResult!
   """The new due time must be in the future and later than the current due time."""
   extendLoan(input: ExtendLoanInput!): ExtendLoanResult!
   """An item on loan cannot be put under maintenance."""
@@ -1813,6 +1823,14 @@ func (ec *executionContext) field_Mutation_returnLoan_args(ctx context.Context, 
 		return nil, err
 	}
 	args["loanId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "condition",
+		func(ctx context.Context, v any) (*model.EquipmentCondition, error) {
+			return ec.unmarshalOEquipmentCondition2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEquipmentCondition(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["condition"] = arg1
 	return args, nil
 }
 
@@ -1987,22 +2005,30 @@ func (ec *executionContext) field_Query_member_args(ctx context.Context, rawArgs
 func (ec *executionContext) field_Query_members_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "first",
-		func(ctx context.Context, v any) (int32, error) {
-			return ec.unmarshalNInt2int32(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["first"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "after",
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "search",
 		func(ctx context.Context, v any) (*string, error) {
 			return ec.unmarshalOString2ᚖstring(ctx, v)
 		})
 	if err != nil {
 		return nil, err
 	}
-	args["after"] = arg1
+	args["search"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "first",
+		func(ctx context.Context, v any) (int32, error) {
+			return ec.unmarshalNInt2int32(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["first"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "after",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["after"] = arg2
 	return args, nil
 }
 
@@ -3940,7 +3966,7 @@ func (ec *executionContext) _Mutation_returnLoan(ctx context.Context, field grap
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().ReturnLoan(ctx, fc.Args["loanId"].(string))
+			return ec.Resolvers.Mutation().ReturnLoan(ctx, fc.Args["loanId"].(string), fc.Args["condition"].(*model.EquipmentCondition))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.ReturnLoanResult) graphql.Marshaler {
@@ -4450,7 +4476,7 @@ func (ec *executionContext) _Query_members(ctx context.Context, field graphql.Co
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().Members(ctx, fc.Args["first"].(int32), fc.Args["after"].(*string))
+			return ec.Resolvers.Query().Members(ctx, fc.Args["search"].(*string), fc.Args["first"].(int32), fc.Args["after"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.MemberConnection) graphql.Marshaler {
@@ -4482,6 +4508,29 @@ func (ec *executionContext) fieldContext_Query_members(ctx context.Context, fiel
 		return fc, err
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _Query_loanLimit(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_loanLimit(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().LoanLimit(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int32) graphql.Marshaler {
+			return ec.marshalNInt2int32(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_loanLimit(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Query", field, true, true, "Int")
 }
 
 func (ec *executionContext) _Query_member(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -7680,6 +7729,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_members(ctx, field)
+				})
+		case "loanLimit":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_loanLimit(ctx, field)
 				})
 		case "member":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,

@@ -188,3 +188,120 @@ test("reopen a returned loan on mobile and follow both related records", async (
   await expect(page).toHaveURL(list);
   await expect(page.getByRole("link", { name: "Toolbox" })).toBeVisible();
 });
+
+test("lend available equipment and return it for maintenance", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 810 });
+  await page.goto("/equipment/equipment-18");
+  const current = page.getByRole("region", { name: "Current loan" });
+  const history = page.getByRole("region", { name: "Loan history" });
+  await current.getByRole("button", { name: "New loan" }).click();
+  const dialog = page.getByRole("dialog");
+  const member = dialog.getByRole("combobox", { name: "Member" });
+  const submit = dialog.getByRole("button", { name: "Open loan" });
+  const due = dialog.getByLabel("Due date");
+  const expected = await page.evaluate(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 7);
+    return date.toLocaleDateString("sv-SE");
+  });
+  await expect(due).toHaveValue(expected);
+  await expect(submit).toBeDisabled();
+  await member.fill("nina");
+  await expect(
+    dialog.getByRole("option", { name: /Nina Brooks.*Suspended/ }),
+  ).toBeDisabled();
+  await member.press("ArrowDown");
+  await member.press("Enter");
+  await expect(submit).toBeDisabled();
+  await member.fill("member-1");
+  await dialog.getByRole("option", { name: /Elena Ruiz/ }).click();
+  await expect(submit).toBeEnabled();
+  await member.fill("Theo");
+  await expect(submit).toBeDisabled();
+  await expect(dialog.getByRole("option", { name: /Theo Park/ })).toBeVisible();
+  await member.press("ArrowDown");
+  await member.press("Enter");
+  await due.fill("2099-01-02");
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(current.getByText("Theo Park")).toBeVisible();
+  await expect(current.getByText("Jan 2, 2099")).toBeVisible();
+  await expect(history.getByText("On loan")).toBeVisible();
+
+  const returnItem = current.getByRole("button", { name: "Return item" });
+  await returnItem.click();
+  await expect(dialog.getByText(/Theo Park/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(current.getByText("Theo Park")).toBeVisible();
+  await returnItem.click();
+  await dialog
+    .getByLabel("Equipment condition")
+    .selectOption("UNDER_MAINTENANCE");
+  await dialog.getByRole("button", { name: "Confirm return" }).click();
+  await expect(current.getByText("No current loan.")).toBeVisible();
+  await expect(current.getByRole("button")).toHaveCount(0);
+  await expect(
+    page.getByLabel("Equipment details").getByText("Under maintenance"),
+  ).toBeVisible();
+  await expect(history.getByText("Theo Park")).toBeVisible();
+  await expect(history.getByText("On loan")).toHaveCount(0);
+  await history.getByRole("link", { name: "Theo Park" }).click();
+  await expect(page.getByText("Returned", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Return item" })).toHaveCount(
+    0,
+  );
+});
+
+test("return an overdue item from loan details and refresh the overview", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Cordless drill" }).click();
+  await page.getByRole("button", { name: "Return item" }).click();
+  await page.getByRole("button", { name: "Confirm return" }).click();
+  await expect(page.getByText("Returned", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Back to overview" }).click();
+  await expect(page.getByRole("link", { name: "Overdue 4" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Marcus Chen returned Cordless drill/ }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Equipment", exact: true }).click();
+  await page.getByRole("link", { name: "Cordless drill" }).click();
+  await expect(page.getByRole("button", { name: "New loan" })).toBeVisible();
+});
+
+test("keep a member with five open loans visible but unavailable", async ({
+  page,
+}) => {
+  await page.goto("/equipment");
+  // Marcus starts with an overdue drill, which also counts toward the limit.
+  for (const name of [
+    "Bench vise",
+    "Bubble level",
+    "Claw hammer",
+    "Heat gun",
+  ]) {
+    await page.getByRole("link", { name }).click();
+    await page.getByRole("button", { name: "New loan" }).click();
+    await page.getByRole("combobox").fill("Marcus");
+    await page.getByRole("option", { name: /Marcus Chen/ }).click();
+    await page.getByRole("button", { name: "Open loan" }).click();
+    await expect(
+      page.getByRole("button", { name: "Return item" }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Back to equipment" }).click();
+  }
+  await page.getByRole("link", { name: "Impact driver" }).click();
+  await page.getByRole("button", { name: "New loan" }).click();
+  const input = page.getByRole("combobox");
+  await input.fill("ma");
+  await expect(
+    page.getByRole("option", { name: /Marcus Chen.*Loan limit reached/ }),
+  ).toBeDisabled();
+  await input.press("ArrowUp");
+  await input.press("ArrowUp");
+  await input.press("Enter");
+  await expect(input).toHaveValue("Lucas Martin");
+});

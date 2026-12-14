@@ -132,6 +132,7 @@ func (r *Resolver) listEquipment(
 
 func (r *Resolver) listMembers(
 	ctx context.Context,
+	search *string,
 	first int32,
 	after *string,
 ) (*model.MemberConnection, error) {
@@ -139,12 +140,14 @@ func (r *Resolver) listMembers(
 	if err != nil {
 		return nil, err
 	}
+	args := store.ListMembersParams{AfterID: p.id, AfterName: p.name, PageSize: p.limit()}
+	if search != nil {
+		args.Search = strings.TrimSpace(*search)
+		args.MemberID.Int64, args.MemberID.Valid = localID(strings.ToLower(args.Search), "member")
+	}
 	result := &model.MemberConnection{}
 	if graphql.AnyFieldRequested(ctx, "edges", "pageInfo") {
-		rows, err := r.store.ListMembers(
-			ctx,
-			store.ListMembersParams{AfterID: p.id, AfterName: p.name, PageSize: p.limit()},
-		)
+		rows, err := r.store.ListMembers(ctx, args)
 		if err != nil {
 			return nil, err
 		}
@@ -160,7 +163,10 @@ func (r *Resolver) listMembers(
 		)
 	}
 	if graphql.FieldRequested(ctx, "totalCount") {
-		count, err := r.store.CountMembers(ctx)
+		count, err := r.store.CountMembers(
+			ctx,
+			store.CountMembersParams{Search: args.Search, MemberID: args.MemberID},
+		)
 		if err != nil {
 			return nil, err
 		}

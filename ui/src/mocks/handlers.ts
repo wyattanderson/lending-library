@@ -56,6 +56,7 @@ function connection<T>(
 }
 
 function workshop() {
+  const loanLimit = 5;
   const now = Date.now();
   const minutesAgo = (minutes: number) =>
     new Date(now - minutes * 60000).toISOString();
@@ -119,13 +120,19 @@ function workshop() {
     })),
   );
   loans.sort((a, b) => b.checkedOutAt.localeCompare(a.checkedOutAt));
-  const activity = [
+  const events = [
     [5, "CHECKED_OUT", 12],
     [6, "RETURNED", 28],
     [7, "EXTENDED", 62],
     [8, "CHECKED_OUT", 135],
     [9, "RETURNED", 210],
   ] as const;
+  const activity = events.map(([i, kind, minutes]) => ({
+    id: `event-${i}`,
+    kind,
+    occurredAt: minutesAgo(minutes),
+    loan: loans.find((loan) => loan.id === `loan-${i}`),
+  }));
   const member = ({ id }: { id: string }) => {
     const member = members.find((item) => item.id === id);
     if (!member) return null;
@@ -152,7 +159,98 @@ function workshop() {
       loanHistory: (args: { first: number }) => connection(history, args),
     };
   };
+  type Loan = (typeof loans)[number];
+  function loanRecord(loan: Loan) {
+    return { ...loan, equipment: equipmentItem(loan.equipment) };
+  }
+  function change(loan: Loan, kind: "CHECKED_OUT" | "RETURNED") {
+    activity.unshift({
+      id: `activity-${activity.length}`,
+      kind,
+      occurredAt: new Date().toISOString(),
+      loan,
+    });
+    return { __typename: "LoanChange", loan: loanRecord(loan) };
+  }
+  const missing = { __typename: "NotFoundError", message: "Record not found." };
   return {
+    loanLimit,
+    checkOutEquipment: ({
+      input,
+    }: {
+      input: { equipmentId: string; memberId: string; dueAt: string };
+    }) => {
+      const item = equipment.find((item) => item.id === input.equipmentId);
+      const borrower = members.find((member) => member.id === input.memberId);
+      if (!item || !borrower) return missing;
+      if (item.availability !== "AVAILABLE")
+        return item.availability === "ON_LOAN"
+          ? {
+              __typename: "EquipmentOnLoanError",
+              message: "Equipment already on loan.",
+              equipment: equipmentItem(item),
+            }
+          : {
+              __typename: "EquipmentUnderMaintenanceError",
+              message: "Equipment under maintenance.",
+              equipment: equipmentItem(item),
+            };
+      if (borrower.status === "SUSPENDED")
+        return {
+          __typename: "MemberSuspendedError",
+          message: "Member suspended.",
+        };
+      if (borrower.activeLoanCount >= loanLimit)
+        return {
+          __typename: "LoanLimitReachedError",
+          message: "Loan limit reached.",
+        };
+      if (Date.parse(input.dueAt) <= Date.now())
+        return {
+          __typename: "InvalidDueDateError",
+          message: "Choose a future due date.",
+        };
+      const loan = {
+        __typename: "Loan",
+        id: `loan-${loans.length}`,
+        equipment: item,
+        borrower,
+        checkedOutAt: new Date().toISOString(),
+        dueAt: input.dueAt,
+        returnedAt: null,
+        isOverdue: false,
+        status: "ACTIVE",
+      };
+      loans.unshift(loan);
+      item.availability = "ON_LOAN";
+      borrower.activeLoanCount++;
+      return change(loan, "CHECKED_OUT");
+    },
+    returnLoan: ({
+      loanId,
+      condition,
+    }: {
+      loanId: string;
+      condition?: string;
+    }) => {
+      const loan = loans.find((entry) => entry.id === loanId);
+      if (!loan) return missing;
+      if (loan.returnedAt)
+        return {
+          __typename: "LoanAlreadyReturnedError",
+          message: "Loan already returned.",
+          loan: loanRecord(loan),
+        };
+      loan.returnedAt = new Date().toISOString();
+      loan.status = "RETURNED";
+      loan.isOverdue = false;
+      loan.borrower.activeLoanCount--;
+      const item = loan.equipment;
+      item.condition = condition ?? item.condition;
+      item.availability =
+        item.condition === "SERVICEABLE" ? "AVAILABLE" : "UNDER_MAINTENANCE";
+      return change(loan, "RETURNED");
+    },
     node: (args: { id: string }) =>
       member(args) ??
       equipmentItem(args) ??
@@ -160,15 +258,11 @@ function workshop() {
     overview: {
       id: "workshop",
       equipmentCount: equipment.length,
-      activeLoanCount: loans.filter((loan) => !loan.returnedAt).length,
-      overdueLoanCount: loans.filter((loan) => loan.isOverdue).length,
+      activeLoanCount: () => loans.filter((loan) => !loan.returnedAt).length,
+      overdueLoanCount: () => loans.filter((loan) => loan.isOverdue).length,
       memberCount: members.length,
-      recentActivity: activity.map(([i, kind, minutes]) => ({
-        id: `event-${i}`,
-        kind,
-        occurredAt: minutesAgo(minutes),
-        loan: loans.find((loan) => loan.id === `loan-${i}`),
-      })),
+      recentActivity: ({ limit }: { limit: number }) =>
+        activity.slice(0, limit),
     },
     loans: (args: { filter: string; first: number }) =>
       connection(
@@ -181,9 +275,14 @@ function workshop() {
         args,
       ),
     member,
-    members: (args: { first: number }) =>
+    members: (args: { first: number; search?: string }) =>
       connection(
-        members.sort((a, b) => a.name.localeCompare(b.name)),
+        members
+          .filter(({ id, name }) => {
+            const search = args.search?.trim().toLowerCase() ?? "";
+            return id === search || name.toLowerCase().includes(search);
+          })
+          .sort((a, b) => a.name.localeCompare(b.name)),
         args,
       ),
     equipmentItem,

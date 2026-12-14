@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 const tones = {
   green: "bg-[#dcf1e6] text-primary",
@@ -12,6 +13,7 @@ export function DetailHeader({
   statusLabel,
   status,
   tone,
+  className,
   children,
 }: {
   art: string;
@@ -19,10 +21,11 @@ export function DetailHeader({
   statusLabel: string;
   status: string;
   tone: keyof typeof tones;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="mb-8 flex items-center gap-4">
+    <div className={cn("mb-8 flex items-center gap-4", className)}>
       <img src={art} alt="" className="w-16 sm:w-20" />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

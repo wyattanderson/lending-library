@@ -59,7 +59,7 @@ func TestHTTPServer(t *testing.T) {
 	var otherStore *store.Store
 	other := fxtest.New(t, fx.Supply(cfg), Module, fx.Populate(&otherStore))
 	require.ErrorContains(t, other.Start(t.Context()), "listen for HTTP")
-	_, err = otherStore.CountMembers(t.Context())
+	_, err = otherStore.CountMembers(t.Context(), store.CountMembersParams{})
 	require.ErrorContains(t, err, "database is closed")
 }
 

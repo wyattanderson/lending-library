@@ -97,6 +97,43 @@ func execute(t *testing.T, h http.Handler, query string) string {
 	return rec.Body.String()
 }
 
+func TestMemberSearch(t *testing.T) {
+	h, db := workshop(t)
+	_, err := db.ExecContext(t.Context(), `
+ UPDATE members SET status='SUSPENDED' WHERE id=2;
+ INSERT INTO loans VALUES(1,1,1,1,2,NULL);`)
+	require.NoError(t, err)
+	got := execute(t, h, `{
+ loanLimit
+ matches:members(search:"aT"){totalCount edges{node{id status activeLoanCount}}}
+ byID:members(search:"member-3"){totalCount edges{node{name}}}
+ none:members(search:"%"){totalCount edges{node{id}}}
+ }`)
+	assert.JSONEq(t, `{"data":{
+ "loanLimit":5,
+ "matches":{"totalCount":2,"edges":[
+ {"node":{"id":"member-1","status":"ACTIVE","activeLoanCount":1}},
+ {"node":{"id":"member-2","status":"SUSPENDED","activeLoanCount":0}}]},
+ "byID":{"totalCount":1,"edges":[{"node":{"name":"Sam"}}]},
+ "none":{"totalCount":0,"edges":[]}
+ }}`, got)
+}
+
+func TestReturnForMaintenance(t *testing.T) {
+	h, db := workshop(t)
+	_, err := db.ExecContext(t.Context(), `INSERT INTO loans VALUES(1,1,1,1,2,NULL)`)
+	require.NoError(t, err)
+	got := execute(t, h, `mutation {
+ returnLoan(loanId:"loan-1",condition:UNDER_MAINTENANCE){
+ ...on LoanChange{loan{status equipment{condition availability currentLoan{id}} borrower{activeLoanCount}}
+ overview{activeLoanCount equipmentUnderMaintenanceCount}}
+ }}`)
+	assert.JSONEq(t, `{"data":{"returnLoan":{
+ "loan":{"status":"RETURNED","equipment":{"condition":"UNDER_MAINTENANCE","availability":"UNDER_MAINTENANCE","currentLoan":null},"borrower":{"activeLoanCount":0}},
+ "overview":{"activeLoanCount":0,"equipmentUnderMaintenanceCount":1}
+ }}}`, got)
+}
+
 func TestNestedReads(t *testing.T) {
 	// Advance the batch window only after all sibling resolvers have run.
 	synctest.Test(t, testNestedReads)

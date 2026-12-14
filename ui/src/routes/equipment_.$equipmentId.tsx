@@ -4,6 +4,7 @@ import { useState } from "react";
 import { graphql, useLazyLoadQuery, useRefetchableFragment } from "react-relay";
 import toolsArt from "@/art/tools.svg";
 import { DetailHeader } from "@/components/DetailHeader";
+import { LoanActions } from "@/components/LoanActions";
 import {
   LoanHeading,
   LoanHistory,
@@ -140,13 +141,26 @@ function EquipmentDetail() {
   );
 }
 
-function CurrentLoan({ item }: { item: equipment_current$key }) {
+function CurrentLoan({
+  item,
+}: {
+  item: equipment_current$key & {
+    id: string;
+    name: string;
+    assetTag: string;
+    availability: string;
+  };
+}) {
+  const { after } = Route.useSearch();
   const [data, refetch] = useRefetchableFragment(
     graphql`
       fragment equipment_current on Equipment
       @refetchable(queryName: "equipmentCurrentLoanQuery") {
         currentLoan @catch(to: RESULT) {
           id
+          borrower {
+            name
+          }
           ...LoanTable_loan
         }
       }
@@ -167,6 +181,14 @@ function CurrentLoan({ item }: { item: equipment_current$key }) {
     <div className="panel">
       <LoanHeading view="current" count={edges.length} />
       <LoanTable edges={edges} view="current" />
+      <div className="px-4 not-empty:pb-5 sm:px-6">
+        <LoanActions
+          equipment={item}
+          loan={data.currentLoan.value}
+          canCheckOut={item.availability === "AVAILABLE"}
+          after={after}
+        />
+      </div>
     </div>
   );
 }

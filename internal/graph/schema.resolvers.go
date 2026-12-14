@@ -138,12 +138,17 @@ func (r *mutationResolver) CheckOutEquipment(
 func (r *mutationResolver) ReturnLoan(
 	ctx context.Context,
 	loanID string,
+	condition *model.EquipmentCondition,
 ) (model.ReturnLoanResult, error) {
 	id, ok := localID(loanID, "loan")
 	if !ok {
 		return notFound(loanID), nil
 	}
-	change, err := r.store.ReturnLoan(ctx, id)
+	var next sql.NullString
+	if condition != nil {
+		next = sql.NullString{String: string(*condition), Valid: true}
+	}
+	change, err := r.store.ReturnLoan(ctx, id, next)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return notFound(loanID), nil
@@ -275,10 +280,16 @@ func (r *queryResolver) EquipmentItem(ctx context.Context, id string) (*model.Eq
 // Members is the resolver for the members field.
 func (r *queryResolver) Members(
 	ctx context.Context,
+	search *string,
 	first int32,
 	after *string,
 ) (*model.MemberConnection, error) {
-	return r.listMembers(ctx, first, after)
+	return r.listMembers(ctx, search, first, after)
+}
+
+// LoanLimit is the resolver for the loanLimit field.
+func (r *queryResolver) LoanLimit(ctx context.Context) (int32, error) {
+	return store.LoanLimit, nil
 }
 
 // Member is the resolver for the member field.

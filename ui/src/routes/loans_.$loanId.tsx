@@ -5,6 +5,7 @@ import clipboard from "@/art/clipboard.svg";
 import members from "@/art/members.svg";
 import tools from "@/art/tools.svg";
 import { DetailHeader } from "@/components/DetailHeader";
+import { LoanActions } from "@/components/LoanActions";
 import { pageSearch } from "@/components/Pagination";
 import { loanDate, loanFilters, type LoanFilter } from "@/lib/loans";
 import type { loansDetailQuery } from "./__generated__/loansDetailQuery.graphql";
@@ -136,15 +137,23 @@ function LoanDetail() {
       <Link {...destinations[from]} className={backClass}>
         <ArrowLeft className="size-4" /> Back to {from}
       </Link>
-      <DetailHeader
-        art={clipboard}
-        name="Loan details"
-        statusLabel="Loan status"
-        status={status}
-        tone={tones[status]}
-      >
-        Loan ID · {loan.id}
-      </DetailHeader>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <DetailHeader
+          art={clipboard}
+          name="Loan details"
+          statusLabel="Loan status"
+          status={status}
+          tone={tones[status]}
+          className="mb-0"
+        >
+          Loan ID · {loan.id}
+        </DetailHeader>
+        <LoanActions
+          key={loan.id}
+          equipment={loan.equipment}
+          loan={loan.returnedAt ? null : loan}
+        />
+      </div>
       <dl
         aria-label="Loan dates"
         className="panel mb-6 grid divide-y px-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-0 sm:py-5"

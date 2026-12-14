@@ -78,8 +78,12 @@ func (s *Store) ExtendLoan(ctx context.Context, id int64, dueAt time.Time) (Loan
 	})
 }
 
-// ReturnLoan records a server-side return time, retaining the loan in history.
-func (s *Store) ReturnLoan(ctx context.Context, id int64) (LoanChange, error) {
+// ReturnLoan records the return and any condition change before the item can be lent again.
+func (s *Store) ReturnLoan(
+	ctx context.Context,
+	id int64,
+	condition sql.NullString,
+) (LoanChange, error) {
 	return s.changeLoan(ctx, "RETURNED", func(q *Queries, now int64) (Loan, error) {
 		loan, err := q.returnLoan(
 			ctx,
@@ -90,6 +94,12 @@ func (s *Store) ReturnLoan(ctx context.Context, id int64) (LoanChange, error) {
 				return Loan{}, err
 			}
 			return Loan{}, ErrAlreadyReturned
+		}
+		if err == nil && condition.Valid {
+			_, err = q.UpdateEquipment(
+				ctx,
+				UpdateEquipmentParams{ID: loan.EquipmentID, Condition: condition},
+			)
 		}
 		return loan, err
 	})

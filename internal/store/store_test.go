@@ -65,14 +65,14 @@ func TestLoanLifecycle(t *testing.T) {
 	extended, err := s.ExtendLoan(ctx, id, due.Add(time.Hour))
 	require.NoError(t, err)
 	assert.Equal(t, due.Add(time.Hour).UnixMicro(), extended.Loan.DueAt)
-	returned, err := s.ReturnLoan(ctx, id)
+	returned, err := s.ReturnLoan(ctx, id, sql.NullString{})
 	require.NoError(t, err)
 	assert.Equal(t, returned.Activity.OccurredAt, returned.Loan.ReturnedAt.Int64)
-	_, err = s.ReturnLoan(ctx, id)
+	_, err = s.ReturnLoan(ctx, id, sql.NullString{})
 	require.ErrorIs(t, err, ErrAlreadyReturned)
 	_, err = s.ExtendLoan(ctx, id, due.Add(2*time.Hour))
 	require.ErrorIs(t, err, ErrAlreadyReturned)
-	_, err = s.ReturnLoan(ctx, 100)
+	_, err = s.ReturnLoan(ctx, 100, sql.NullString{})
 	require.ErrorIs(t, err, sql.ErrNoRows)
 
 	events, err := s.RecentActivity(ctx, 10)
@@ -94,6 +94,33 @@ func TestLoanLifecycle(t *testing.T) {
 	)
 	_, err = s.CheckOut(ctx, 1, 2, due)
 	require.NoError(t, err)
+}
+
+func TestReturnConditionIsAtomic(t *testing.T) {
+	ctx := t.Context()
+	s := workshop(t)
+	loan, err := s.CheckOut(ctx, 1, 1, time.Now().Add(time.Hour))
+	require.NoError(t, err)
+
+	_, err = s.ReturnLoan(ctx, loan.Loan.ID, sql.NullString{String: "INVALID", Valid: true})
+	require.Error(t, err)
+	current, err := s.GetLoan(ctx, loan.Loan.ID)
+	require.NoError(t, err)
+	assert.False(t, current.ReturnedAt.Valid)
+	events, err := s.RecentActivity(ctx, 10)
+	require.NoError(t, err)
+	assert.Equal(t, []LendingActivity{loan.Activity}, events)
+
+	_, err = s.ReturnLoan(
+		ctx,
+		loan.Loan.ID,
+		sql.NullString{String: "UNDER_MAINTENANCE", Valid: true},
+	)
+	require.NoError(t, err)
+	_, err = s.ReturnLoan(ctx, loan.Loan.ID, sql.NullString{String: "SERVICEABLE", Valid: true})
+	require.ErrorIs(t, err, ErrAlreadyReturned)
+	_, err = s.CheckOut(ctx, 1, 2, time.Now().Add(time.Hour))
+	require.ErrorIs(t, err, ErrUnderMaintenance)
 }
 
 func TestLendingRules(t *testing.T) {

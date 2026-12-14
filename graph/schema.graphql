@@ -24,8 +24,10 @@ type Query {
   ): EquipmentConnection!
   equipmentItem(id: ID!): Equipment
 
-  """Ordered by name, then ID."""
-  members(first: Int! = 20, after: String): MemberConnection!
+  """Search by part of a name or an exact member ID. Ordered by name, then ID."""
+  members(search: String, first: Int! = 20, after: String): MemberConnection!
+  """Maximum number of active loans per member, including overdue loans."""
+  loanLimit: Int!
   member(id: ID!): Member
 
   """Use OVERDUE for the overview's list of past-due loans."""
@@ -197,8 +199,8 @@ type Mutation {
   The due time must be in the future.
   """
   checkOutEquipment(input: CheckOutEquipmentInput!): CheckOutEquipmentResult!
-  """Record the return time on the server. The loan stays in both histories."""
-  returnLoan(loanId: ID!): ReturnLoanResult!
+  """Record the return and optionally change the item's condition in one transaction."""
+  returnLoan(loanId: ID!, condition: EquipmentCondition): ReturnLoanResult!
   """The new due time must be in the future and later than the current due time."""
   extendLoan(input: ExtendLoanInput!): ExtendLoanResult!
   """An item on loan cannot be put under maintenance."""

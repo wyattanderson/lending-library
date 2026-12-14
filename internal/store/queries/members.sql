@@ -6,12 +6,14 @@ SELECT * FROM members WHERE id IN (sqlc.slice('ids'));
 
 -- name: ListMembers :many
 SELECT * FROM members
-WHERE CAST(sqlc.narg(after_id) AS INTEGER) IS NULL OR (name, id) > (CAST(sqlc.arg(after_name) AS TEXT), sqlc.narg(after_id))
+WHERE (instr(lower(name), lower(CAST(sqlc.arg(search) AS TEXT))) > 0 OR id = sqlc.narg(member_id))
+  AND (CAST(sqlc.narg(after_id) AS INTEGER) IS NULL OR (name, id) > (CAST(sqlc.arg(after_name) AS TEXT), sqlc.narg(after_id)))
 ORDER BY name, id
 LIMIT sqlc.arg(page_size);
 
 -- name: CountMembers :one
-SELECT count(*) FROM members;
+SELECT count(*) FROM members
+WHERE instr(lower(name), lower(CAST(sqlc.arg(search) AS TEXT))) > 0 OR id = sqlc.narg(member_id);
 
 -- name: ActiveLoanCountsByMemberIDs :many
 SELECT m.id AS member_id, count(l.id) AS active_loan_count
