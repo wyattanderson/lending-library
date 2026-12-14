@@ -127,8 +127,11 @@ the kind from its `ID` field and embeds `model.RelayNode[K]`. Assign the
 typed row ID to `DBID`. The GraphQL `id` field derives its prefixed ULID
 from that value. Other typed IDs on the row, such as `Loan.MemberID`,
 stay available to Go resolvers without appearing in the GraphQL schema.
-Register new prefixes in
-[`NodeID.UnmarshalGQL`](internal/identity/node.go).
+
+GraphQL IDs contain a nonempty prefix, an underscore, and a ULID. Parsing
+doesn't require a registry. Use `identity.As[identity.EquipmentKind](id)`
+to check the prefix and recover a typed ID, or pass a typed loader to
+`graph.LoadByNodeID(ctx, id, loaders.Equipment.Load)` to infer the kind.
 
 Nodes without a matching row keep an `identity.NodeID` field. For a
 singleton, use the zero ULID in its own namespace, for example

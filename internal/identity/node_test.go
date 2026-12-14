@@ -25,11 +25,29 @@ func TestNodeIDRoundTrip(t *testing.T) {
 	}
 }
 
+type testKind struct{}
+
+func (testKind) Prefix() string { return "test" }
+
+func TestAsWithoutPrefixRegistration(t *testing.T) {
+	const text = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+	var node NodeID
+	require.NoError(t, node.UnmarshalGQL("test_"+text))
+
+	id, err := As[testKind](node)
+	require.NoError(t, err)
+	require.Equal(t, ID[testKind](ulid.MustParse(text)), id)
+
+	loan, err := As[LoanKind](node)
+	require.EqualError(t, err, `expected "lon" ID, got "test"`)
+	require.Zero(t, loan)
+}
+
 func TestInvalidNodeIDPreservesValue(t *testing.T) {
 	original := LoanID(ulid.Make()).NodeID()
 	for _, input := range []any{
 		nil, 42, "", "01ARZ3NDEKTSV4RRFFQ69G5FAV", "_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-		"bad_01ARZ3NDEKTSV4RRFFQ69G5FAV", "lon_short", "lon_01ARZ3NDEKTSV4RRFFQ69G5FA!",
+		"lon_short", "lon_01ARZ3NDEKTSV4RRFFQ69G5FA!",
 	} {
 		id := original
 		require.Error(t, id.UnmarshalGQL(input), "input %v", input)

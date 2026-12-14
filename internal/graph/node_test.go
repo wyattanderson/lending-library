@@ -33,6 +33,34 @@ func (q nodeQuery) Node(_ context.Context, id identity.NodeID) (model.Node, erro
 	return q.nodes[id], nil
 }
 
+type equipmentLoader struct {
+	calls []identity.EquipmentID
+}
+
+func (l *equipmentLoader) Load(
+	_ context.Context,
+	id identity.EquipmentID,
+) (*model.Equipment, error) {
+	l.calls = append(l.calls, id)
+	item := &model.Equipment{}
+	item.DBID = id
+	return item, nil
+}
+
+func TestLoadByNodeID(t *testing.T) {
+	var loader equipmentLoader
+	id := identity.EquipmentID(ulid.Make())
+	item, err := LoadByNodeID(t.Context(), identity.MemberID(id).NodeID(), loader.Load)
+	require.Error(t, err)
+	require.Nil(t, item)
+	require.Empty(t, loader.calls)
+
+	item, err = LoadByNodeID(t.Context(), id.NodeID(), loader.Load)
+	require.NoError(t, err)
+	require.Equal(t, id, item.DBID)
+	require.Equal(t, []identity.EquipmentID{id}, loader.calls)
+}
+
 func TestGeneratedNodeIDs(t *testing.T) {
 	row := store.Loan{
 		ID:          identity.LoanID(ulid.MustParse("01ARZ3NDEKTSV4RRFFQ69G5FAV")),
