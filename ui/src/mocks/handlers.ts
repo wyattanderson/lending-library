@@ -36,6 +36,7 @@ const tools = [
   ["Heat gun", "Power tools"],
   ["Laser level", "Measuring"],
   ["Toolbox", "Storage"],
+  ["Work light", "Lighting"],
 ];
 
 function connection<T>(
@@ -70,6 +71,7 @@ function workshop() {
     name,
     category: { name: category, id: `category-${category}` },
     assetTag: `EQ-${1042 + i * 3}`,
+    condition: i === 14 ? "UNDER_MAINTENANCE" : "SERVICEABLE",
     availability: i === 14 ? "UNDER_MAINTENANCE" : "AVAILABLE",
   }));
   // Checkout age and due date, in days relative to the start of the demo.
@@ -91,8 +93,8 @@ function workshop() {
       status: returnedAt ? "RETURNED" : "ACTIVE",
     };
   });
-  // Give one member enough older returns to page through their history.
-  const pastLoans = equipment.slice(-11).map((item, i) => {
+  // Give one member and one item enough older returns to page through history.
+  const pastLoans = equipment.slice(7, 18).map((item, i) => {
     const age = (i + 1) * 21;
     return {
       id: `past-loan-${i}`,
@@ -106,6 +108,14 @@ function workshop() {
     };
   });
   loans.push(...pastLoans);
+  loans.push(
+    ...pastLoans.slice(0, 10).map((loan, i) => ({
+      ...loan,
+      id: `sander-loan-${i}`,
+      equipment: equipment[2],
+      borrower: members[i + 1],
+    })),
+  );
   loans.sort((a, b) => b.checkedOutAt.localeCompare(a.checkedOutAt));
   const activity = [
     [5, "CHECKED_OUT", 12],
@@ -114,7 +124,34 @@ function workshop() {
     [8, "CHECKED_OUT", 135],
     [9, "RETURNED", 210],
   ] as const;
+  const member = ({ id }: { id: string }) => {
+    const member = members.find((item) => item.id === id);
+    if (!member) return null;
+    const history = loans.filter((loan) => loan.borrower.id === id);
+    return {
+      __typename: "Member",
+      ...member,
+      activeLoans: (args: { first: number }) =>
+        connection(
+          history.filter((loan) => !loan.returnedAt),
+          args,
+        ),
+      loanHistory: (args: { first: number }) => connection(history, args),
+    };
+  };
+  const equipmentItem = ({ id }: { id: string }) => {
+    const item = equipment.find((item) => item.id === id);
+    if (!item) return null;
+    const history = loans.filter((loan) => loan.equipment.id === id);
+    return {
+      __typename: "Equipment",
+      ...item,
+      currentLoan: history.find((loan) => !loan.returnedAt),
+      loanHistory: (args: { first: number }) => connection(history, args),
+    };
+  };
   return {
+    node: (args: { id: string }) => member(args) ?? equipmentItem(args),
     overview: {
       id: "workshop",
       equipmentCount: equipment.length,
@@ -138,25 +175,13 @@ function workshop() {
         ),
         args,
       ),
-    member: ({ id }: { id: string }) => {
-      const member = members.find((item) => item.id === id);
-      if (!member) return null;
-      const history = loans.filter((loan) => loan.borrower.id === id);
-      return {
-        ...member,
-        activeLoans: (args: { first: number }) =>
-          connection(
-            history.filter((loan) => !loan.returnedAt),
-            args,
-          ),
-        loanHistory: (args: { first: number }) => connection(history, args),
-      };
-    },
+    member,
     members: (args: { first: number }) =>
       connection(
         members.sort((a, b) => a.name.localeCompare(b.name)),
         args,
       ),
+    equipmentItem,
     equipment: (args: { first: number; search?: string }) =>
       connection(
         equipment

@@ -22,11 +22,20 @@ import (
 	"github.com/wyattanderson/lending-library/ui"
 )
 
-func newMux(s *store.Store, tp trace.TracerProvider) http.Handler {
+func newMux(cfg config.Config, s *store.Store, tp trace.TracerProvider) (http.Handler, error) {
+	documents, err := loadQueries(ui.Assets, cfg.Production)
+	if err != nil {
+		return nil, fmt.Errorf("load persisted queries: %w", err)
+	}
+	queries := graph.PersistedQueries{Documents: documents, Production: cfg.Production}
 	mux := http.NewServeMux()
 	mux.Handle("/", frontend(ui.Assets))
-	mux.Handle("/graphql", http.MaxBytesHandler(graph.NewHandler(s, tp), 1<<20))
-	mux.Handle("GET /playground", playground.Handler("Lending Library", "/graphql"))
+	mux.Handle("/graphql", http.MaxBytesHandler(graph.NewHandler(s, tp, queries), 1<<20))
+	if cfg.Production {
+		mux.Handle("GET /playground", http.NotFoundHandler())
+	} else {
+		mux.Handle("GET /playground", playground.Handler("Lending Library", "/graphql"))
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
@@ -35,7 +44,7 @@ func newMux(s *store.Store, tp trace.TracerProvider) http.Handler {
 		otelhttp.WithPropagators(propagation.TraceContext{}),
 		// GET /graphql can carry the entire document and variables in the URL.
 		otelhttp.WithSpanOptions(trace.WithAttributes(semconv.URLQuery("[redacted]"))),
-	)
+	), nil
 }
 
 func newHTTPServer(cfg config.Config, mux http.Handler, logger *slog.Logger) *http.Server {

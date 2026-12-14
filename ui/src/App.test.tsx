@@ -1,10 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw/http";
 import { setupServer } from "msw/node";
 import { vi, afterAll, afterEach, beforeAll, expect, it } from "vitest";
-import { App } from "./App";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { App, createAppRouter } from "./App";
 import { createEnvironment } from "./lib/relay";
 import { handlers } from "./mocks/handlers";
 
@@ -19,6 +20,14 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
+function renderApp(path = "/") {
+  const router = createAppRouter(
+    createMemoryHistory({ initialEntries: [path] }),
+  );
+  render(<App environment={createEnvironment()} router={router} />);
+  return router;
+}
+
 function deferredResponse() {
   let release!: () => void;
   const response = new Promise<void>((resolve) => {
@@ -29,7 +38,7 @@ function deferredResponse() {
 
 it("renders a schema-backed overview and opens a loan from its Relay fragment", async () => {
   const user = userEvent.setup();
-  render(<App environment={createEnvironment()} />);
+  renderApp();
   expect(
     await screen.findByRole("heading", { name: "Workshop overview" }),
   ).toBeVisible();
@@ -45,7 +54,7 @@ it("renders a schema-backed overview and opens a loan from its Relay fragment", 
 
 it("keeps the current rows visible and disables pagination until the next page loads", async () => {
   const user = userEvent.setup();
-  render(<App environment={createEnvironment()} />);
+  renderApp();
   await user.click(await screen.findByRole("link", { name: "Members" }));
   const next = await screen.findByRole("button", { name: "Next page" });
   const { response, release } = deferredResponse();
@@ -88,9 +97,37 @@ it("keeps the current rows visible and disables pagination until the next page l
   expect(next).toBeEnabled();
 });
 
+it("treats a cached member ID as missing on the equipment page", async () => {
+  const router = renderApp("/members");
+  await screen.findByRole("link", { name: "Marcus Chen" });
+  const requests = vi.fn();
+  server.use(
+    http.post("*/graphql", () => {
+      requests();
+    }),
+  );
+  await act(async () => {
+    await router.navigate({
+      to: "/equipment/$equipmentId",
+      params: { equipmentId: "member-0" },
+    });
+  });
+  expect(
+    await screen.findByRole("heading", { name: "Equipment not found" }),
+  ).toBeVisible();
+  expect(requests).not.toHaveBeenCalled();
+});
+
+it("treats an equipment ID as missing on a direct visit to a member page", async () => {
+  renderApp("/members/equipment-0");
+  expect(
+    await screen.findByRole("heading", { name: "Member not found" }),
+  ).toBeVisible();
+});
+
 it("shows cached member details while each loan section loads", async () => {
   const user = userEvent.setup();
-  render(<App environment={createEnvironment()} />);
+  renderApp();
   await user.click(await screen.findByRole("link", { name: "Members" }));
   const member = await screen.findByRole("link", { name: "Marcus Chen" });
   const active = deferredResponse();
@@ -166,13 +203,15 @@ it("loads the two member loan lists independently and retries only failed histor
       }
       if (operationName === "membersHistoryQuery" && ++historyRequests === 1) {
         return HttpResponse.json({
-          data: { member: { id: "member-0", loanHistory: null } },
-          errors: [{ message: "Unavailable", path: ["member", "loanHistory"] }],
+          data: {
+            node: { __typename: "Member", id: "member-0", loanHistory: null },
+          },
+          errors: [{ message: "Unavailable", path: ["node", "loanHistory"] }],
         });
       }
     }),
   );
-  render(<App environment={createEnvironment()} />);
+  renderApp();
   await user.click(await screen.findByRole("link", { name: "Members" }));
   await user.click(await screen.findByRole("link", { name: "Marcus Chen" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -188,3 +227,113 @@ it("loads the two member loan lists independently and retries only failed histor
   expect(historyRequests).toBe(2);
   expect(activeRequests).toBe(1);
 });
+
+it("renders cached equipment while current loan and history load independently", async () => {
+  const user = userEvent.setup();
+  renderApp();
+  await user.click(await screen.findByRole("link", { name: "Equipment" }));
+  const item = await screen.findByRole("link", { name: "Cordless drill" });
+  const current = deferredResponse();
+  const history = deferredResponse();
+  const requests: string[] = [];
+  server.use(
+    http.post("*/graphql", async ({ request }) => {
+      const { operationName } = (await request.clone().json()) as {
+        operationName: string;
+      };
+      requests.push(operationName);
+      await (operationName === "equipmentCurrentLoanQuery"
+        ? current.response
+        : history.response);
+    }),
+  );
+
+  try {
+    await user.click(item);
+    expect(
+      await screen.findByRole("heading", { name: "Cordless drill" }),
+    ).toBeVisible();
+    expect(screen.getByText("Equipment ID · equipment-0")).toBeVisible();
+    const details = within(screen.getByLabelText("Equipment details"));
+    expect(details.getByText("EQ-1042")).toBeVisible();
+    expect(details.getByText("Power tools")).toBeVisible();
+    expect(details.getByText("Serviceable")).toBeVisible();
+    expect(screen.getByText("On loan")).toBeVisible();
+    const loan = within(screen.getByRole("region", { name: "Current loan" }));
+    const past = within(screen.getByRole("region", { name: "Loan history" }));
+    expect(loan.getByRole("status")).toHaveTextContent("Loading current loan…");
+    expect(past.getByRole("status")).toHaveTextContent("Loading loan history…");
+    history.release();
+    expect(await past.findByText("Marcus Chen")).toBeVisible();
+    expect(loan.getByRole("status")).toBeInTheDocument();
+    current.release();
+    expect(await loan.findByText("Marcus Chen")).toBeVisible();
+    expect(loan.getByText("Overdue")).toBeVisible();
+
+    await user.click(screen.getByRole("link", { name: "Back to equipment" }));
+    await user.click(
+      await screen.findByRole("link", { name: "Cordless drill" }),
+    );
+    expect(await screen.findAllByText("Marcus Chen")).toHaveLength(2);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(requests.sort()).toEqual([
+      "equipmentCurrentLoanQuery",
+      "equipmentHistoryQuery",
+    ]);
+  } finally {
+    current.release();
+    history.release();
+  }
+});
+
+it.each([
+  ["currentLoan", "equipmentCurrentLoanQuery", "Current loan", "Loan history"],
+  ["loanHistory", "equipmentHistoryQuery", "Loan history", "Current loan"],
+])(
+  "retries only the failed equipment %s query",
+  async (field, operation, failed, successful) => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(await screen.findByRole("link", { name: "Equipment" }));
+    const item = await screen.findByRole("link", { name: "Cordless drill" });
+    let attempts = 0;
+    let requests = 0;
+    server.use(
+      http.post("*/graphql", async ({ request }) => {
+        const { operationName } = (await request.clone().json()) as {
+          operationName: string;
+        };
+        requests++;
+        if (operationName === operation && ++attempts === 1) {
+          return HttpResponse.json({
+            data: {
+              node: {
+                __typename: "Equipment",
+                id: "equipment-0",
+                condition: "SERVICEABLE",
+                availability: "ON_LOAN",
+                [field]: null,
+              },
+            },
+            errors: [{ message: "Unavailable", path: ["node", field] }],
+          });
+        }
+      }),
+    );
+    await user.click(item);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      `Couldn’t load ${failed.toLowerCase()}.`,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Cordless drill" }),
+    ).toBeVisible();
+    const working = within(screen.getByRole("region", { name: successful }));
+    expect(await working.findByText("Marcus Chen")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    const retried = within(screen.getByRole("region", { name: failed }));
+    expect(await retried.findByText("Marcus Chen")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(requests).toBe(3);
+    expect(attempts).toBe(2);
+  },
+);

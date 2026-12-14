@@ -62,7 +62,8 @@ func TestGraphQLTrace(t *testing.T) {
 	pool, err := store.Open(path, tp)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, pool.Close()) }()
-	mux := newMux(store.NewStore(pool), tp)
+	mux, err := newMux(config.Config{}, store.NewStore(pool), tp)
+	require.NoError(t, err)
 
 	// An unmigrated database forces a resolver error in an HTTP 200 response.
 	query := url.QueryEscape("query Inventory { categories { id } } # private")

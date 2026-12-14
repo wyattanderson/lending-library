@@ -2,6 +2,10 @@
   "src": "./src",
   "schema": "../graph/schema.graphql",
   "language": "typescript",
+  "persistConfig": {
+    "file": "./dist/queries.json",
+    "algorithm": "SHA256"
+  },
   "customScalarTypes": { "Time": "string" },
   "eagerEsModules": true
 }

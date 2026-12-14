@@ -7,6 +7,7 @@ test("follow an overdue loan and change the URL filter", async ({ page }) => {
   ).toBeVisible();
   await page.getByRole("link", { name: "View all" }).click();
   await expect(page).toHaveURL(/loans\?filter=OVERDUE/);
+  await expect(page.getByRole("heading", { name: "Loans" })).toBeVisible();
   await page.getByRole("button", { name: "Cordless drill" }).click();
   await expect(page.getByRole("dialog")).toContainText("Marcus Chen");
   await page.keyboard.press("Escape");
@@ -89,4 +90,63 @@ test("show empty and missing member records and keep the directory page", async 
   await expect(
     page.getByRole("heading", { name: "Member not found" }),
   ).toBeVisible();
+});
+
+test("page through an item's history and return to the filtered equipment page", async ({
+  page,
+}) => {
+  await page.goto("/equipment?q=EQ-");
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("link", { name: "Orbital sander" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Orbital sander" }),
+  ).toBeVisible();
+  await expect(page.getByText("Equipment ID · equipment-2")).toBeVisible();
+  const details = page.getByLabel("Equipment details");
+  await expect(details.getByText("EQ-1048")).toBeVisible();
+  await expect(details.getByText("Power tools")).toBeVisible();
+  await expect(details.getByText("Serviceable")).toBeVisible();
+  const current = page.getByRole("region", { name: "Current loan" });
+  const history = page.getByRole("region", { name: "Loan history" });
+  await expect(current.getByText("James Wilson")).toBeVisible();
+  await expect(current.getByText("Overdue")).toBeVisible();
+  await expect(history.getByRole("row")).toHaveCount(11);
+  await history.getByRole("button", { name: "Elena Ruiz" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Returned");
+  await page.keyboard.press("Escape");
+  await history.getByRole("button", { name: "Next page" }).click();
+  await expect(history.getByText("Oliver Evans")).toBeVisible();
+  await expect(current.getByText("James Wilson")).toBeVisible();
+  await page.reload();
+  await expect(history.getByRole("row")).toHaveCount(2);
+  await history.getByRole("button", { name: "First page" }).click();
+  await expect(history.getByRole("row")).toHaveCount(11);
+  await page.getByRole("link", { name: "Back to equipment" }).click();
+  await expect(page.getByRole("searchbox")).toHaveValue("EQ-");
+  await expect(page.getByRole("row")).toHaveCount(10);
+  await expect(
+    page.getByRole("link", { name: "Orbital sander" }),
+  ).toBeVisible();
+});
+
+test("show available, maintenance, and missing equipment on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 810 });
+  await page.goto("/equipment/equipment-18");
+  await expect(page.getByText("Available", { exact: true })).toBeVisible();
+  await expect(page.getByText("No current loan.")).toBeVisible();
+  await expect(page.getByText("No loan history.")).toBeVisible();
+  await page.goto("/equipment/equipment-14");
+  const details = page.getByLabel("Equipment details");
+  await expect(details.getByText("Condition")).toBeVisible();
+  await expect(details.getByText("Under maintenance")).toBeVisible();
+  await expect(page.getByText("No current loan.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Marcus Chen" })).toBeVisible();
+  await page.goto("/equipment/missing");
+  await expect(
+    page.getByRole("heading", { name: "Equipment not found" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Back to equipment" }).click();
+  await expect(page.getByRole("searchbox")).toBeVisible();
 });

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "generate": "relay-compiler --noWatchman && tsr generate",
+    "generate": "echo '{}' > dist/queries.json && relay-compiler --noWatchman --repersist && tsr generate",
     "build": "vite build",
     "dev": "vite",
     "demo": "vite --mode demo",

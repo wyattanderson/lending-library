@@ -10,12 +10,21 @@ const date = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-type LoanView = "loans" | "active" | "history";
+type LoanView = "loans" | "active" | "history" | "current" | "equipmentHistory";
+
+function loanColumns(view: LoanView) {
+  return {
+    showBorrower: view === "current" || view === "equipmentHistory",
+    history: view === "history" || view === "equipmentHistory",
+  };
+}
 
 const emptyMessage = {
   loans: "No matching loans.",
   active: "No active loans.",
   history: "No borrowing history.",
+  current: "No current loan.",
+  equipmentHistory: "No loan history.",
 };
 
 export function LoanTable({
@@ -42,16 +51,17 @@ export function LoanTable({
 }
 
 function LoanTableHead({ view }: { view: LoanView }) {
+  const { showBorrower, history } = loanColumns(view);
   return (
     <thead>
       <tr>
-        <th>Equipment</th>
-        {view !== "active" && (
+        <th>{showBorrower ? "Borrower" : "Equipment"}</th>
+        {(history || view === "loans") && (
           <th className="hidden sm:table-cell">
-            {view === "history" ? "Checked out" : "Borrower"}
+            {history ? "Checked out" : "Borrower"}
           </th>
         )}
-        <th>{view === "history" ? "Returned" : "Due date"}</th>
+        <th>{history ? "Returned" : "Due date"}</th>
         <th className="w-8">
           <span className="sr-only">Details</span>
         </th>
@@ -64,7 +74,7 @@ export function LoanTableSkeleton({
   view,
   rows,
 }: {
-  view: "active" | "history";
+  view: Exclude<LoanView, "loans">;
   rows: number;
 }) {
   if (rows === 0)
@@ -83,7 +93,7 @@ export function LoanTableSkeleton({
               <div className="my-1 h-3 w-28 max-w-full rounded bg-border" />
               <div className="mt-2 mb-1 h-2 w-14 rounded bg-border" />
             </td>
-            {view === "history" && (
+            {loanColumns(view).history && (
               <td className="hidden sm:table-cell">
                 <div className="h-3 w-20 rounded bg-border" />
               </td>
@@ -100,6 +110,7 @@ export function LoanTableSkeleton({
 }
 
 function LoanRow({ loan, view }: { loan: LoanTable_loan$key; view: LoanView }) {
+  const { showBorrower, history } = loanColumns(view);
   const { equipment, borrower, checkedOutAt, dueAt, isOverdue, returnedAt } =
     useFragment(
       graphql`
@@ -128,7 +139,7 @@ function LoanRow({ loan, view }: { loan: LoanTable_loan$key; view: LoanView }) {
       <td>
         <Dialog.Root>
           <Dialog.Trigger className="cursor-pointer text-left font-semibold after:absolute after:inset-0">
-            {equipment.name}
+            {showBorrower ? borrower.name : equipment.name}
           </Dialog.Trigger>
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 bg-black/35" />
@@ -168,23 +179,26 @@ function LoanRow({ loan, view }: { loan: LoanTable_loan$key; view: LoanView }) {
           </Dialog.Portal>
         </Dialog.Root>
         <span className="block text-xs mt-1 text-muted-foreground">
-          <span className={view === "loans" ? "hidden sm:inline" : undefined}>
-            {equipment.assetTag}
-          </span>
+          {!showBorrower && (
+            <span className={view === "loans" ? "hidden sm:inline" : undefined}>
+              {equipment.assetTag}
+            </span>
+          )}
+          {view === "current" && <>Out {checkedOut}</>}
           {view === "loans" && (
             <span className="sm:hidden">{borrower.name}</span>
           )}
-          {view === "history" && (
+          {history && (
             <span className="block mt-1 sm:hidden">Out {checkedOut}</span>
           )}
         </span>
       </td>
-      {view !== "active" && (
+      {(history || view === "loans") && (
         <td className="hidden sm:table-cell">
-          {view === "history" ? checkedOut : borrower.name}
+          {history ? checkedOut : borrower.name}
         </td>
       )}
-      {view === "history" ? (
+      {history ? (
         <td>
           {returnedAt ? (
             <time dateTime={returnedAt}>
@@ -210,7 +224,7 @@ function LoanRow({ loan, view }: { loan: LoanTable_loan$key; view: LoanView }) {
           >
             {due}
           </time>
-          {view === "active" && isOverdue && (
+          {(view === "active" || view === "current") && isOverdue && (
             <span className="mt-1 block px-2 text-xs font-medium text-destructive">
               Overdue
             </span>

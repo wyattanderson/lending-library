@@ -19,7 +19,7 @@ import (
 )
 
 // NewHandler builds the GraphQL HTTP endpoint.
-func NewHandler(s *store.Store, tp trace.TracerProvider) http.Handler {
+func NewHandler(s *store.Store, tp trace.TracerProvider, queries PersistedQueries) http.Handler {
 	tracer := tp.Tracer("github.com/wyattanderson/lending-library/internal/graph")
 	server := handler.New(NewExecutableSchema(Config{Resolvers: &Resolver{store: s}}))
 	server.AddTransport(transport.Options{})
@@ -28,7 +28,10 @@ func NewHandler(s *store.Store, tp trace.TracerProvider) http.Handler {
 	server.AddTransport(transport.MultipartMixed{})
 	server.AddTransport(transport.SSE{})
 	server.AddTransport(transport.POST{})
-	server.Use(extension.Introspection{})
+	server.Use(queries)
+	if !queries.Production {
+		server.Use(extension.Introspection{})
+	}
 	// Query siblings share a cache. Each subscription event and each serial
 	// mutation field must see changes made since the previous result.
 	server.AroundOperations(

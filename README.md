@@ -18,8 +18,8 @@ Frontend tasks install locked dependencies and generate the files they need.
 mise trust
 mise install
 mise run ui:demo       # run the read-only workshop with sample data
-mise run build         # build the development binary into bin/
-mise run run           # run the service
+mise run build         # build the production binary into bin/
+mise run run           # run the service in development mode
 mise run test          # run tests with the race detector
 mise run fmt           # format Go and frontend source
 mise run lint          # lint Go source
@@ -82,13 +82,26 @@ mise run ui:build      # build ui/dist/site without compiling Go
 
 Run `mise exec -- pnpm -C ui add <package>` to add a frontend dependency.
 Commit `ui/pnpm-lock.yaml` with dependency changes. The Relay artifacts and
-route tree are generated locally. The development binary and Linux releases
-embed the production assets and serve the app at `/` without a Node runtime
-or mock data.
+route tree are generated locally. Each build regenerates `ui/dist/queries.json`
+from the current Relay operations so removed queries lose their IDs. Go embeds
+this mapping alongside the Vite assets. Only `ui/dist/site` is served at `/`.
+Rebuild the binary after changing operations to keep the UI and server in sync.
 
 ## HTTP and GraphQL
 
-The service listens on `127.0.0.1:8080`. Open [GraphiQL](http://127.0.0.1:8080/playground)
+The service listens on `127.0.0.1:8080`. Running `bin/lending-library serve`
+defaults to production mode. The bundled UI sends the operation name, variables
+and `extensions.persistedQuery` with `version: 1` and the Relay SHA-256 ID in
+`sha256Hash`. In production, `/graphql` rejects unknown IDs and all query
+text, including text sent alongside a known ID. The server never registers
+queries from requests. GraphiQL and schema introspection are disabled.
+
+`mise run run` passes `--production=false` for development. This enables
+query text for Vite and GraphiQL while keeping the bundled UI working.
+When starting the binary directly, you can also select development mode
+with `production: false` in YAML or `LENDING_LIBRARY_PRODUCTION=false`.
+
+In development, open [GraphiQL](http://127.0.0.1:8080/playground)
 and run `{ overview { id equipmentCount memberCount activeLoanCount } }`
 to query SQLite through `/graphql`. Use the IDs returned by GraphQL for
 lookups and mutations. For example, `node(id: "member-1")` looks up member 1.

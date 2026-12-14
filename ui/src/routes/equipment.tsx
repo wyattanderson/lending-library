@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +28,7 @@ const query = graphql`
           category {
             name
           }
+          condition
           availability
         }
       }
@@ -80,13 +82,23 @@ function Equipment() {
               <th>Equipment</th>
               <th className="hidden sm:table-cell">Category</th>
               <th>Availability</th>
+              <th className="w-8">
+                <span className="sr-only">Details</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {equipment.edges.map(({ node }) => (
-              <tr key={node.id}>
-                <td className="font-semibold">
-                  {node.name}
+              <tr key={node.id} className="relative hover:bg-muted/60">
+                <td>
+                  <Link
+                    to="/equipment/$equipmentId"
+                    params={{ equipmentId: node.id }}
+                    search={{ q, equipmentAfter: after }}
+                    className="font-semibold after:absolute after:inset-0 hover:underline"
+                  >
+                    {node.name}
+                  </Link>
                   <span className="block font-normal text-xs text-muted-foreground">
                     {node.assetTag}
                   </span>
@@ -94,6 +106,12 @@ function Equipment() {
                 <td className="hidden sm:table-cell">{node.category.name}</td>
                 <td className="first-letter:uppercase">
                   {node.availability.toLowerCase().replaceAll("_", " ")}
+                </td>
+                <td>
+                  <ChevronRight
+                    aria-hidden
+                    className="size-4 text-muted-foreground"
+                  />
                 </td>
               </tr>
             ))}

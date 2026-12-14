@@ -13,7 +13,7 @@ import (
 
 func TestLoadPrecedence(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	contents := "logging:\n  level: warn\nhttp:\n  listen: localhost:9000\ndatabase:\n  path: file.db\ntracing: true\n"
+	contents := "logging:\n  level: warn\nhttp:\n  listen: localhost:9000\ndatabase:\n  path: file.db\nproduction: false\ntracing: true\n"
 	require.NoError(t, os.WriteFile(path, []byte(contents), 0o600))
 
 	tests := []struct {
@@ -22,10 +22,12 @@ func TestLoadPrecedence(t *testing.T) {
 		environment  string
 		listenEnv    string
 		databaseEnv  string
+		prodEnv      string
 		tracingEnv   string
 		want         string
 		wantListen   string
 		wantDatabase string
+		wantProd     bool
 		wantTracing  bool
 	}{
 		{
@@ -33,6 +35,7 @@ func TestLoadPrecedence(t *testing.T) {
 			want:         "info",
 			wantListen:   "127.0.0.1:8080",
 			wantDatabase: "lending-library.db",
+			wantProd:     true,
 		},
 		{
 			name:         "file",
@@ -48,10 +51,12 @@ func TestLoadPrecedence(t *testing.T) {
 			environment:  "error",
 			listenEnv:    "localhost:9001",
 			databaseEnv:  "env.db",
+			prodEnv:      "true",
 			tracingEnv:   "false",
 			want:         "error",
 			wantListen:   "localhost:9001",
 			wantDatabase: "env.db",
+			wantProd:     true,
 		},
 		{
 			name: "flag",
@@ -62,10 +67,12 @@ func TestLoadPrecedence(t *testing.T) {
 				"debug",
 				"--listen",
 				":9002",
+				"--production=false",
 				"--trace",
 			},
 			environment:  "error",
 			listenEnv:    "localhost:9001",
+			prodEnv:      "true",
 			tracingEnv:   "false",
 			want:         "debug",
 			wantTracing:  true,
@@ -79,6 +86,7 @@ func TestLoadPrecedence(t *testing.T) {
 			listenEnv:    "localhost:9001",
 			want:         "",
 			wantDatabase: "lending-library.db",
+			wantProd:     true,
 		},
 	}
 	for _, tt := range tests {
@@ -88,6 +96,7 @@ func TestLoadPrecedence(t *testing.T) {
 				"LOGGING__LEVEL": tt.environment,
 				"HTTP__LISTEN":   tt.listenEnv,
 				"DATABASE__PATH": tt.databaseEnv,
+				"PRODUCTION":     tt.prodEnv,
 				"TRACING":        tt.tracingEnv,
 			} {
 				t.Setenv(envPrefix+key, value)
@@ -108,6 +117,7 @@ func TestLoadPrecedence(t *testing.T) {
 			assert.Equal(t, tt.want, got.Logging.Level)
 			assert.Equal(t, tt.wantListen, got.HTTP.Listen)
 			assert.Equal(t, tt.wantDatabase, got.Database.Path)
+			assert.Equal(t, tt.wantProd, got.Production)
 			assert.Equal(t, tt.wantTracing, got.Tracing)
 		})
 	}

@@ -12,14 +12,14 @@ atlas = "1.4.0"
 sqlc = "1.31.1"
 
 [tasks.build]
-description = "Build the local development binary"
+description = "Build the binary with the production UI and persisted queries"
 depends = ["ui:build"]
 run = "go build -trimpath -o bin/lending-library ./cmd/lending-library"
 
 [tasks.run]
-description = "Run the daemon (pass flags after --)"
+description = "Run the development daemon (pass flags after --)"
 depends = ["ui:build", "db:migrate"]
-run = "go run ./cmd/lending-library serve"
+run = "go run ./cmd/lending-library serve --production=false"
 
 [tasks.traces]
 description = "View local OpenTelemetry traces at http://127.0.0.1:8000"
@@ -88,7 +88,7 @@ dir = "ui"
 run = "pnpm install --frozen-lockfile"
 
 [tasks."ui:generate"]
-description = "Generate Relay artifacts and the route tree"
+description = "Generate Relay artifacts, persisted queries, and the route tree"
 depends = ["ui:install"]
 dir = "ui"
 run = "pnpm run generate"

@@ -72,7 +72,7 @@ func workshop(t *testing.T) (http.Handler, *queryLog) {
 	log := &queryLog{DB: db, calls: map[string]int{}}
 	s := store.NewStore(db)
 	s.Queries = store.New(log)
-	return NewHandler(s, tp), log
+	return NewHandler(s, tp, PersistedQueries{}), log
 }
 
 func request(t *testing.T, query string) *http.Request {

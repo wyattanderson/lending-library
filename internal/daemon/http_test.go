@@ -76,7 +76,8 @@ func TestMissingDatabase(t *testing.T) {
 }
 
 func TestHTTPRoutes(t *testing.T) {
-	mux := newMux(&store.Store{}, noop.NewTracerProvider())
+	mux, err := newMux(config.Config{}, &store.Store{}, noop.NewTracerProvider())
+	require.NoError(t, err)
 	for _, path := range []string{"/healthz", "/playground"} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
