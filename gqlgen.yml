@@ -9,23 +9,15 @@ model:
   filename: internal/graph/model/models_gen.go
   package: model
 
-resolver:
-  layout: follow-schema
-  dir: internal/graph
-  package: graph
-
 omit_resolver_fields: true
 omit_root_models: true
 
 models:
+  ID:
+    model: github.com/wyattanderson/lending-library/internal/identity.NodeID
   Int:
     model: github.com/99designs/gqlgen/graphql.Int32
   Equipment:
-    extraFields:
-      LocalID:
-        type: github.com/wyattanderson/lending-library/internal/identity.EquipmentID
-      CategoryID:
-        type: github.com/wyattanderson/lending-library/internal/identity.CategoryID
     fields:
       category:
         resolver: true
@@ -36,9 +28,6 @@ models:
       loanHistory:
         resolver: true
   Member:
-    extraFields:
-      LocalID:
-        type: github.com/wyattanderson/lending-library/internal/identity.MemberID
     fields:
       activeLoanCount:
         resolver: true
@@ -47,20 +36,12 @@ models:
       loanHistory:
         resolver: true
   Loan:
-    extraFields:
-      EquipmentID:
-        type: github.com/wyattanderson/lending-library/internal/identity.EquipmentID
-      MemberID:
-        type: github.com/wyattanderson/lending-library/internal/identity.MemberID
     fields:
       equipment:
         resolver: true
       borrower:
         resolver: true
   LendingActivity:
-    extraFields:
-      LoanID:
-        type: github.com/wyattanderson/lending-library/internal/identity.LoanID
     fields:
       loan:
         resolver: true

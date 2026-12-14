@@ -23,7 +23,7 @@ type ExtendLoanResult interface {
 // A record with a stable, globally unique ID that can be refetched via Query.node.
 type Node interface {
 	IsNode()
-	GetID() string
+	GetID() identity.NodeID
 }
 
 type ReturnLoanResult interface {
@@ -45,31 +45,24 @@ type UserError interface {
 }
 
 type Category struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	RelayNode[identity.CategoryKind] `json:"-"`
+	Name                             string `json:"name"`
 }
 
-func (Category) IsNode()            {}
-func (this Category) GetID() string { return this.ID }
-
 type CheckOutEquipmentInput struct {
-	EquipmentID string    `json:"equipmentId"`
-	MemberID    string    `json:"memberId"`
-	DueAt       time.Time `json:"dueAt"`
+	EquipmentID identity.NodeID `json:"equipmentId"`
+	MemberID    identity.NodeID `json:"memberId"`
+	DueAt       time.Time       `json:"dueAt"`
 }
 
 // One physical item. Search matches its name or workshop asset tag.
 type Equipment struct {
-	ID         string               `json:"id"`
-	AssetTag   string               `json:"assetTag"`
-	Name       string               `json:"name"`
-	Condition  EquipmentCondition   `json:"condition"`
-	CategoryID identity.CategoryID  `json:"-"`
-	LocalID    identity.EquipmentID `json:"-"`
+	RelayNode[identity.EquipmentKind] `json:"-"`
+	AssetTag                          string              `json:"assetTag"`
+	Name                              string              `json:"name"`
+	Condition                         EquipmentCondition  `json:"condition"`
+	CategoryID                        identity.CategoryID `json:"-"`
 }
-
-func (Equipment) IsNode()            {}
-func (this Equipment) GetID() string { return this.ID }
 
 type EquipmentChange struct {
 	Equipment *Equipment `json:"equipment"`
@@ -112,8 +105,8 @@ func (EquipmentUnderMaintenanceError) IsUserError()            {}
 func (this EquipmentUnderMaintenanceError) GetMessage() string { return this.Message }
 
 type ExtendLoanInput struct {
-	LoanID string    `json:"loanId"`
-	DueAt  time.Time `json:"dueAt"`
+	LoanID identity.NodeID `json:"loanId"`
+	DueAt  time.Time       `json:"dueAt"`
 }
 
 type InvalidDueDateError struct {
@@ -128,22 +121,19 @@ func (InvalidDueDateError) IsUserError()            {}
 func (this InvalidDueDateError) GetMessage() string { return this.Message }
 
 type LendingActivity struct {
-	ID         string              `json:"id"`
-	Kind       LendingActivityKind `json:"kind"`
-	OccurredAt time.Time           `json:"occurredAt"`
+	RelayNode[identity.LendingActivityKind] `json:"-"`
+	Kind                                    LendingActivityKind `json:"kind"`
+	OccurredAt                              time.Time           `json:"occurredAt"`
 	// The due date recorded for this event, preserved across later extensions.
 	DueAt  time.Time       `json:"dueAt"`
 	LoanID identity.LoanID `json:"-"`
 }
 
-func (LendingActivity) IsNode()            {}
-func (this LendingActivity) GetID() string { return this.ID }
-
 type Loan struct {
-	ID           string     `json:"id"`
-	CheckedOutAt time.Time  `json:"checkedOutAt"`
-	DueAt        time.Time  `json:"dueAt"`
-	ReturnedAt   *time.Time `json:"returnedAt,omitempty"`
+	RelayNode[identity.LoanKind] `json:"-"`
+	CheckedOutAt                 time.Time  `json:"checkedOutAt"`
+	DueAt                        time.Time  `json:"dueAt"`
+	ReturnedAt                   *time.Time `json:"returnedAt,omitempty"`
 	// ACTIVE until a return is recorded.
 	Status LoanStatus `json:"status"`
 	// True only while active and past due.
@@ -151,9 +141,6 @@ type Loan struct {
 	EquipmentID identity.EquipmentID `json:"-"`
 	MemberID    identity.MemberID    `json:"-"`
 }
-
-func (Loan) IsNode()            {}
-func (this Loan) GetID() string { return this.ID }
 
 type LoanAlreadyReturnedError struct {
 	Message string `json:"message"`
@@ -203,14 +190,10 @@ func (LoanLimitReachedError) IsUserError()            {}
 func (this LoanLimitReachedError) GetMessage() string { return this.Message }
 
 type Member struct {
-	ID      string            `json:"id"`
-	Name    string            `json:"name"`
-	Status  MemberStatus      `json:"status"`
-	LocalID identity.MemberID `json:"-"`
+	RelayNode[identity.MemberKind] `json:"-"`
+	Name                           string       `json:"name"`
+	Status                         MemberStatus `json:"status"`
 }
-
-func (Member) IsNode()            {}
-func (this Member) GetID() string { return this.ID }
 
 type MemberChange struct {
 	Member *Member `json:"member"`
@@ -240,8 +223,8 @@ func (MemberSuspendedError) IsUserError()            {}
 func (this MemberSuspendedError) GetMessage() string { return this.Message }
 
 type NotFoundError struct {
-	Message     string `json:"message"`
-	RequestedID string `json:"requestedId"`
+	Message     string          `json:"message"`
+	RequestedID identity.NodeID `json:"requestedId"`
 }
 
 func (NotFoundError) IsCheckOutEquipmentResult() {}
@@ -270,27 +253,27 @@ type PageInfo struct {
 
 // Omitted or null fields leave the corresponding values unchanged.
 type UpdateEquipmentInput struct {
-	EquipmentID string              `json:"equipmentId"`
+	EquipmentID identity.NodeID     `json:"equipmentId"`
 	Name        *string             `json:"name,omitempty"`
-	CategoryID  *string             `json:"categoryId,omitempty"`
+	CategoryID  *identity.NodeID    `json:"categoryId,omitempty"`
 	Condition   *EquipmentCondition `json:"condition,omitempty"`
 }
 
 // The workshop has a single overview with the same ID across reads and writes.
 type WorkshopOverview struct {
-	ID                             string `json:"id"`
-	EquipmentCount                 int32  `json:"equipmentCount"`
-	AvailableEquipmentCount        int32  `json:"availableEquipmentCount"`
-	EquipmentUnderMaintenanceCount int32  `json:"equipmentUnderMaintenanceCount"`
-	MemberCount                    int32  `json:"memberCount"`
-	LoanCount                      int32  `json:"loanCount"`
+	ID                             identity.NodeID `json:"id"`
+	EquipmentCount                 int32           `json:"equipmentCount"`
+	AvailableEquipmentCount        int32           `json:"availableEquipmentCount"`
+	EquipmentUnderMaintenanceCount int32           `json:"equipmentUnderMaintenanceCount"`
+	MemberCount                    int32           `json:"memberCount"`
+	LoanCount                      int32           `json:"loanCount"`
 	// Also the number of items on loan. Includes overdue loans.
 	ActiveLoanCount  int32 `json:"activeLoanCount"`
 	OverdueLoanCount int32 `json:"overdueLoanCount"`
 }
 
-func (WorkshopOverview) IsNode()            {}
-func (this WorkshopOverview) GetID() string { return this.ID }
+func (WorkshopOverview) IsNode()                     {}
+func (this WorkshopOverview) GetID() identity.NodeID { return this.ID }
 
 type EquipmentAvailability string
 

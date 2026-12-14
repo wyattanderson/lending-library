@@ -17,6 +17,7 @@ import (
 	gqlparser "github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
+	"github.com/wyattanderson/lending-library/internal/identity"
 )
 
 // region    ***************************** api!.gotpl *****************************
@@ -169,8 +170,8 @@ type ComplexityRoot struct {
 	Mutation struct {
 		CheckOutEquipment func(childComplexity int, input model.CheckOutEquipmentInput) int
 		ExtendLoan        func(childComplexity int, input model.ExtendLoanInput) int
-		ReturnLoan        func(childComplexity int, loanID string, condition *model.EquipmentCondition) int
-		SetMemberStatus   func(childComplexity int, memberID string, status model.MemberStatus) int
+		ReturnLoan        func(childComplexity int, loanID identity.NodeID, condition *model.EquipmentCondition) int
+		SetMemberStatus   func(childComplexity int, memberID identity.NodeID, status model.MemberStatus) int
 		UpdateEquipment   func(childComplexity int, input model.UpdateEquipmentInput) int
 	}
 
@@ -188,14 +189,14 @@ type ComplexityRoot struct {
 
 	Query struct {
 		Categories    func(childComplexity int) int
-		Equipment     func(childComplexity int, search *string, categoryID *string, availability *model.EquipmentAvailability, first int32, after *string) int
-		EquipmentItem func(childComplexity int, id string) int
-		Loan          func(childComplexity int, id string) int
+		Equipment     func(childComplexity int, search *string, categoryID *identity.NodeID, availability *model.EquipmentAvailability, first int32, after *string) int
+		EquipmentItem func(childComplexity int, id identity.NodeID) int
+		Loan          func(childComplexity int, id identity.NodeID) int
 		LoanLimit     func(childComplexity int) int
 		Loans         func(childComplexity int, filter model.LoanFilter, first int32, after *string) int
-		Member        func(childComplexity int, id string) int
+		Member        func(childComplexity int, id identity.NodeID) int
 		Members       func(childComplexity int, search *string, first int32, after *string) int
-		Node          func(childComplexity int, id string) int
+		Node          func(childComplexity int, id identity.NodeID) int
 		Overview      func(childComplexity int) int
 	}
 
@@ -243,22 +244,22 @@ type MemberResolver interface {
 }
 type MutationResolver interface {
 	CheckOutEquipment(ctx context.Context, input model.CheckOutEquipmentInput) (model.CheckOutEquipmentResult, error)
-	ReturnLoan(ctx context.Context, loanID string, condition *model.EquipmentCondition) (model.ReturnLoanResult, error)
+	ReturnLoan(ctx context.Context, loanID identity.NodeID, condition *model.EquipmentCondition) (model.ReturnLoanResult, error)
 	ExtendLoan(ctx context.Context, input model.ExtendLoanInput) (model.ExtendLoanResult, error)
 	UpdateEquipment(ctx context.Context, input model.UpdateEquipmentInput) (model.UpdateEquipmentResult, error)
-	SetMemberStatus(ctx context.Context, memberID string, status model.MemberStatus) (model.SetMemberStatusResult, error)
+	SetMemberStatus(ctx context.Context, memberID identity.NodeID, status model.MemberStatus) (model.SetMemberStatusResult, error)
 }
 type QueryResolver interface {
-	Node(ctx context.Context, id string) (model.Node, error)
+	Node(ctx context.Context, id identity.NodeID) (model.Node, error)
 	Overview(ctx context.Context) (*model.WorkshopOverview, error)
 	Categories(ctx context.Context) ([]*model.Category, error)
-	Equipment(ctx context.Context, search *string, categoryID *string, availability *model.EquipmentAvailability, first int32, after *string) (*model.EquipmentConnection, error)
-	EquipmentItem(ctx context.Context, id string) (*model.Equipment, error)
+	Equipment(ctx context.Context, search *string, categoryID *identity.NodeID, availability *model.EquipmentAvailability, first int32, after *string) (*model.EquipmentConnection, error)
+	EquipmentItem(ctx context.Context, id identity.NodeID) (*model.Equipment, error)
 	Members(ctx context.Context, search *string, first int32, after *string) (*model.MemberConnection, error)
 	LoanLimit(ctx context.Context) (int32, error)
-	Member(ctx context.Context, id string) (*model.Member, error)
+	Member(ctx context.Context, id identity.NodeID) (*model.Member, error)
 	Loans(ctx context.Context, filter model.LoanFilter, first int32, after *string) (*model.LoanConnection, error)
-	Loan(ctx context.Context, id string) (*model.Loan, error)
+	Loan(ctx context.Context, id identity.NodeID) (*model.Loan, error)
 }
 type WorkshopOverviewResolver interface {
 	RecentActivity(ctx context.Context, obj *model.WorkshopOverview, limit int32) ([]*model.LendingActivity, error)
@@ -721,7 +722,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.ReturnLoan(childComplexity, args["loanId"].(string), args["condition"].(*model.EquipmentCondition)), true
+		return e.ComplexityRoot.Mutation.ReturnLoan(childComplexity, args["loanId"].(identity.NodeID), args["condition"].(*model.EquipmentCondition)), true
 	case "Mutation.setMemberStatus":
 		if e.ComplexityRoot.Mutation.SetMemberStatus == nil {
 			break
@@ -732,7 +733,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.SetMemberStatus(childComplexity, args["memberId"].(string), args["status"].(model.MemberStatus)), true
+		return e.ComplexityRoot.Mutation.SetMemberStatus(childComplexity, args["memberId"].(identity.NodeID), args["status"].(model.MemberStatus)), true
 	case "Mutation.updateEquipment":
 		if e.ComplexityRoot.Mutation.UpdateEquipment == nil {
 			break
@@ -799,7 +800,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.Equipment(childComplexity, args["search"].(*string), args["categoryId"].(*string), args["availability"].(*model.EquipmentAvailability), args["first"].(int32), args["after"].(*string)), true
+		return e.ComplexityRoot.Query.Equipment(childComplexity, args["search"].(*string), args["categoryId"].(*identity.NodeID), args["availability"].(*model.EquipmentAvailability), args["first"].(int32), args["after"].(*string)), true
 	case "Query.equipmentItem":
 		if e.ComplexityRoot.Query.EquipmentItem == nil {
 			break
@@ -810,7 +811,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.EquipmentItem(childComplexity, args["id"].(string)), true
+		return e.ComplexityRoot.Query.EquipmentItem(childComplexity, args["id"].(identity.NodeID)), true
 
 	case "Query.loan":
 		if e.ComplexityRoot.Query.Loan == nil {
@@ -822,7 +823,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.Loan(childComplexity, args["id"].(string)), true
+		return e.ComplexityRoot.Query.Loan(childComplexity, args["id"].(identity.NodeID)), true
 	case "Query.loanLimit":
 		if e.ComplexityRoot.Query.LoanLimit == nil {
 			break
@@ -850,7 +851,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.Member(childComplexity, args["id"].(string)), true
+		return e.ComplexityRoot.Query.Member(childComplexity, args["id"].(identity.NodeID)), true
 	case "Query.members":
 		if e.ComplexityRoot.Query.Members == nil {
 			break
@@ -872,7 +873,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.Node(childComplexity, args["id"].(string)), true
+		return e.ComplexityRoot.Query.Node(childComplexity, args["id"].(identity.NodeID)), true
 	case "Query.overview":
 		if e.ComplexityRoot.Query.Overview == nil {
 			break
@@ -1749,8 +1750,8 @@ func (ec *executionContext) field_Mutation_returnLoan_args(ctx context.Context, 
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "loanId",
-		func(ctx context.Context, v any) (string, error) {
-			return ec.unmarshalNID2string(ctx, v)
+		func(ctx context.Context, v any) (identity.NodeID, error) {
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1771,8 +1772,8 @@ func (ec *executionContext) field_Mutation_setMemberStatus_args(ctx context.Cont
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "memberId",
-		func(ctx context.Context, v any) (string, error) {
-			return ec.unmarshalNID2string(ctx, v)
+		func(ctx context.Context, v any) (identity.NodeID, error) {
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1821,8 +1822,8 @@ func (ec *executionContext) field_Query_equipmentItem_args(ctx context.Context, 
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
-		func(ctx context.Context, v any) (string, error) {
-			return ec.unmarshalNID2string(ctx, v)
+		func(ctx context.Context, v any) (identity.NodeID, error) {
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1843,8 +1844,8 @@ func (ec *executionContext) field_Query_equipment_args(ctx context.Context, rawA
 	}
 	args["search"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "categoryId",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOID2ᚖstring(ctx, v)
+		func(ctx context.Context, v any) (*identity.NodeID, error) {
+			return ec.unmarshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1881,8 +1882,8 @@ func (ec *executionContext) field_Query_loan_args(ctx context.Context, rawArgs m
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
-		func(ctx context.Context, v any) (string, error) {
-			return ec.unmarshalNID2string(ctx, v)
+		func(ctx context.Context, v any) (identity.NodeID, error) {
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1925,8 +1926,8 @@ func (ec *executionContext) field_Query_member_args(ctx context.Context, rawArgs
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
-		func(ctx context.Context, v any) (string, error) {
-			return ec.unmarshalNID2string(ctx, v)
+		func(ctx context.Context, v any) (identity.NodeID, error) {
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1969,8 +1970,8 @@ func (ec *executionContext) field_Query_node_args(ctx context.Context, rawArgs m
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
-		func(ctx context.Context, v any) (string, error) {
-			return ec.unmarshalNID2string(ctx, v)
+		func(ctx context.Context, v any) (identity.NodeID, error) {
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2076,18 +2077,18 @@ func (ec *executionContext) _Category_id(ctx context.Context, field graphql.Coll
 			return ec.fieldContext_Category_id(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
+			return obj.ID(), nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNID2string(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_Category_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Category", field, false, false, "ID")
+	return graphql.NewScalarFieldContext("Category", field, true, false, "ID")
 }
 
 func (ec *executionContext) _Category_name(ctx context.Context, field graphql.CollectedField, obj *model.Category) (ret graphql.Marshaler) {
@@ -2122,18 +2123,18 @@ func (ec *executionContext) _Equipment_id(ctx context.Context, field graphql.Col
 			return ec.fieldContext_Equipment_id(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
+			return obj.ID(), nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNID2string(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_Equipment_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Equipment", field, false, false, "ID")
+	return graphql.NewScalarFieldContext("Equipment", field, true, false, "ID")
 }
 
 func (ec *executionContext) _Equipment_assetTag(ctx context.Context, field graphql.CollectedField, obj *model.Equipment) (ret graphql.Marshaler) {
@@ -2684,18 +2685,18 @@ func (ec *executionContext) _LendingActivity_id(ctx context.Context, field graph
 			return ec.fieldContext_LendingActivity_id(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
+			return obj.ID(), nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNID2string(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_LendingActivity_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("LendingActivity", field, false, false, "ID")
+	return graphql.NewScalarFieldContext("LendingActivity", field, true, false, "ID")
 }
 
 func (ec *executionContext) _LendingActivity_kind(ctx context.Context, field graphql.CollectedField, obj *model.LendingActivity) (ret graphql.Marshaler) {
@@ -2808,18 +2809,18 @@ func (ec *executionContext) _Loan_id(ctx context.Context, field graphql.Collecte
 			return ec.fieldContext_Loan_id(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
+			return obj.ID(), nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNID2string(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_Loan_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Loan", field, false, false, "ID")
+	return graphql.NewScalarFieldContext("Loan", field, true, false, "ID")
 }
 
 func (ec *executionContext) _Loan_equipment(ctx context.Context, field graphql.CollectedField, obj *model.Loan) (ret graphql.Marshaler) {
@@ -3381,18 +3382,18 @@ func (ec *executionContext) _Member_id(ctx context.Context, field graphql.Collec
 			return ec.fieldContext_Member_id(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
+			return obj.ID(), nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNID2string(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_Member_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Member", field, false, false, "ID")
+	return graphql.NewScalarFieldContext("Member", field, true, false, "ID")
 }
 
 func (ec *executionContext) _Member_name(ctx context.Context, field graphql.CollectedField, obj *model.Member) (ret graphql.Marshaler) {
@@ -3835,7 +3836,7 @@ func (ec *executionContext) _Mutation_returnLoan(ctx context.Context, field grap
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().ReturnLoan(ctx, fc.Args["loanId"].(string), fc.Args["condition"].(*model.EquipmentCondition))
+			return ec.Resolvers.Mutation().ReturnLoan(ctx, fc.Args["loanId"].(identity.NodeID), fc.Args["condition"].(*model.EquipmentCondition))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.ReturnLoanResult) graphql.Marshaler {
@@ -3967,7 +3968,7 @@ func (ec *executionContext) _Mutation_setMemberStatus(ctx context.Context, field
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().SetMemberStatus(ctx, fc.Args["memberId"].(string), fc.Args["status"].(model.MemberStatus))
+			return ec.Resolvers.Mutation().SetMemberStatus(ctx, fc.Args["memberId"].(identity.NodeID), fc.Args["status"].(model.MemberStatus))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.SetMemberStatusResult) graphql.Marshaler {
@@ -4036,8 +4037,8 @@ func (ec *executionContext) _NotFoundError_requestedId(ctx context.Context, fiel
 			return obj.RequestedID, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNID2string(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
@@ -4149,7 +4150,7 @@ func (ec *executionContext) _Query_node(ctx context.Context, field graphql.Colle
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().Node(ctx, fc.Args["id"].(string))
+			return ec.Resolvers.Query().Node(ctx, fc.Args["id"].(identity.NodeID))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.Node) graphql.Marshaler {
@@ -4257,7 +4258,7 @@ func (ec *executionContext) _Query_equipment(ctx context.Context, field graphql.
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().Equipment(ctx, fc.Args["search"].(*string), fc.Args["categoryId"].(*string), fc.Args["availability"].(*model.EquipmentAvailability), fc.Args["first"].(int32), fc.Args["after"].(*string))
+			return ec.Resolvers.Query().Equipment(ctx, fc.Args["search"].(*string), fc.Args["categoryId"].(*identity.NodeID), fc.Args["availability"].(*model.EquipmentAvailability), fc.Args["first"].(int32), fc.Args["after"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.EquipmentConnection) graphql.Marshaler {
@@ -4301,7 +4302,7 @@ func (ec *executionContext) _Query_equipmentItem(ctx context.Context, field grap
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().EquipmentItem(ctx, fc.Args["id"].(string))
+			return ec.Resolvers.Query().EquipmentItem(ctx, fc.Args["id"].(identity.NodeID))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.Equipment) graphql.Marshaler {
@@ -4412,7 +4413,7 @@ func (ec *executionContext) _Query_member(ctx context.Context, field graphql.Col
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().Member(ctx, fc.Args["id"].(string))
+			return ec.Resolvers.Query().Member(ctx, fc.Args["id"].(identity.NodeID))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.Member) graphql.Marshaler {
@@ -4500,7 +4501,7 @@ func (ec *executionContext) _Query_loan(ctx context.Context, field graphql.Colle
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().Loan(ctx, fc.Args["id"].(string))
+			return ec.Resolvers.Query().Loan(ctx, fc.Args["id"].(identity.NodeID))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.Loan) graphql.Marshaler {
@@ -4622,8 +4623,8 @@ func (ec *executionContext) _WorkshopOverview_id(ctx context.Context, field grap
 			return obj.ID, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNID2string(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
@@ -5931,14 +5932,14 @@ func (ec *executionContext) unmarshalInputCheckOutEquipmentInput(ctx context.Con
 		switch k {
 		case "equipmentId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("equipmentId"))
-			data, err := ec.unmarshalNID2string(ctx, v)
+			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.EquipmentID = data
 		case "memberId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("memberId"))
-			data, err := ec.unmarshalNID2string(ctx, v)
+			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -5987,7 +5988,7 @@ func (ec *executionContext) unmarshalInputExtendLoanInput(ctx context.Context, o
 		switch k {
 		case "loanId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("loanId"))
-			data, err := ec.unmarshalNID2string(ctx, v)
+			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -6036,7 +6037,7 @@ func (ec *executionContext) unmarshalInputUpdateEquipmentInput(ctx context.Conte
 		switch k {
 		case "equipmentId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("equipmentId"))
-			data, err := ec.unmarshalNID2string(ctx, v)
+			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -6050,7 +6051,7 @@ func (ec *executionContext) unmarshalInputUpdateEquipmentInput(ctx context.Conte
 			it.Name = data
 		case "categoryId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("categoryId"))
-			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -8111,18 +8112,14 @@ func (ec *executionContext) marshalNExtendLoanResult2githubᚗcomᚋwyattanderso
 	return ec._ExtendLoanResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNID2string(ctx context.Context, v any) (string, error) {
-	res, err := graphql.UnmarshalID(v)
+func (ec *executionContext) unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx context.Context, v any) (identity.NodeID, error) {
+	var res identity.NodeID
+	err := res.UnmarshalGQL(v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNID2string(ctx context.Context, sel ast.SelectionSet, v string) graphql.Marshaler {
-	_ = sel
-	res := graphql.MarshalID(v)
-	if res == graphql.Null {
-		graphql.AddInvalidNullFromMarshaler(ctx, "ID!")
-	}
-	return res
+func (ec *executionContext) marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx context.Context, sel ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) unmarshalNInt2int32(ctx context.Context, v any) (int32, error) {
@@ -8567,22 +8564,20 @@ func (ec *executionContext) marshalOEquipmentCondition2ᚖgithubᚗcomᚋwyattan
 	return v
 }
 
-func (ec *executionContext) unmarshalOID2ᚖstring(ctx context.Context, v any) (*string, error) {
+func (ec *executionContext) unmarshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx context.Context, v any) (*identity.NodeID, error) {
 	if v == nil {
 		return nil, nil
 	}
-	res, err := graphql.UnmarshalID(v)
-	return &res, graphql.ErrorOnPath(ctx, err)
+	var res = new(identity.NodeID)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalOID2ᚖstring(ctx context.Context, sel ast.SelectionSet, v *string) graphql.Marshaler {
+func (ec *executionContext) marshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx context.Context, sel ast.SelectionSet, v *identity.NodeID) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}
-	_ = sel
-	_ = ctx
-	res := graphql.MarshalID(*v)
-	return res
+	return v
 }
 
 func (ec *executionContext) marshalOLoan2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐLoan(ctx context.Context, sel ast.SelectionSet, v *model.Loan) graphql.Marshaler {

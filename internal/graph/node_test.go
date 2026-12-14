@@ -1,0 +1,70 @@
+package graph
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/99designs/gqlgen/graphql/handler"
+	"github.com/99designs/gqlgen/graphql/handler/transport"
+	"github.com/oklog/ulid/v2"
+	"github.com/stretchr/testify/require"
+
+	"github.com/wyattanderson/lending-library/internal/graph/model"
+	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/store"
+)
+
+type nodeRoot struct {
+	ResolverRoot
+	query nodeQuery
+}
+
+func (r nodeRoot) Query() QueryResolver { return r.query }
+
+type nodeQuery struct {
+	QueryResolver
+	nodes map[identity.NodeID]model.Node
+}
+
+func (q nodeQuery) Node(_ context.Context, id identity.NodeID) (model.Node, error) {
+	return q.nodes[id], nil
+}
+
+func TestGeneratedNodeIDs(t *testing.T) {
+	row := store.Loan{
+		ID:          identity.LoanID(ulid.MustParse("01ARZ3NDEKTSV4RRFFQ69G5FAV")),
+		EquipmentID: identity.EquipmentID(ulid.Make()),
+		MemberID:    identity.MemberID(ulid.Make()),
+	}
+	loan := &model.Loan{
+		RelayNode:   model.RelayNode[identity.LoanKind]{DBID: row.ID},
+		EquipmentID: row.EquipmentID,
+		MemberID:    row.MemberID,
+	}
+	overview := &model.WorkshopOverview{ID: identity.SingletonID[identity.WorkshopOverviewKind]()}
+	query := nodeQuery{nodes: map[identity.NodeID]model.Node{
+		loan.GetID(): loan, overview.GetID(): overview,
+	}}
+	server := handler.New(NewExecutableSchema(Config{Resolvers: nodeRoot{query: query}}))
+	server.AddTransport(transport.POST{})
+	const body = `{
+		"query":"query Nodes($a: ID!, $b: ID!) { a: node(id: $a) { __typename id } b: node(id: $b) { __typename id } }",
+		"variables":{"a":"lon_01ARZ3NDEKTSV4RRFFQ69G5FAV","b":"ovw_00000000000000000000000000"}
+	}`
+	req := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		"/graphql",
+		strings.NewReader(body),
+	)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	server.ServeHTTP(rec, req)
+	require.JSONEq(t, `{"data":{
+		"a":{"__typename":"Loan","id":"lon_01ARZ3NDEKTSV4RRFFQ69G5FAV"},
+		"b":{"__typename":"WorkshopOverview","id":"ovw_00000000000000000000000000"}
+	}}`, rec.Body.String())
+}

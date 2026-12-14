@@ -44,3 +44,9 @@ func (LendingActivityKind) Prefix() string { return "act" }
 
 // LendingActivityID identifies a single checkout, extension, or return.
 type LendingActivityID = ID[LendingActivityKind]
+
+// WorkshopOverviewKind identifies the synthetic workshop singleton.
+type WorkshopOverviewKind struct{}
+
+// Prefix identifies the workshop overview namespace.
+func (WorkshopOverviewKind) Prefix() string { return "ovw" }

@@ -117,9 +117,22 @@ Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to
 Flags override environment variables, which override the file. Set
 `LENDING_LIBRARY_LOGGING__LEVEL` to change the log level.
 
-After editing [the shared schema](graph/schema.graphql), run
-`mise run generate:graphql` and commit the updated files in `internal/graph`.
-The Go module pins the gqlgen tool and runtime together.
+After editing [the shared schema](graph/schema.graphql) or changing store IDs,
+run `mise run generate:graphql`. This runs sqlc first, then uses the
+[gqlgen model hooks](internal/graph/generate/main.go) to generate the server
+and models. Commit the updated generated files together.
+
+For each GraphQL `Node` with a same-named sqlc struct, the generator reads
+the kind from its `ID` field and embeds `model.RelayNode[K]`. Assign the
+typed row ID to `DBID`. The GraphQL `id` field derives its prefixed ULID
+from that value. Other typed IDs on the row, such as `Loan.MemberID`,
+stay available to Go resolvers without appearing in the GraphQL schema.
+Register new prefixes in
+[`NodeID.UnmarshalGQL`](internal/identity/node.go).
+
+Nodes without a matching row keep an `identity.NodeID` field. For a
+singleton, use the zero ULID in its own namespace, for example
+`model.WorkshopOverview{ID: identity.SingletonID[identity.WorkshopOverviewKind]()}`.
 
 ## Local tracing
 

@@ -52,8 +52,9 @@ sqlc diff
 '''
 
 [tasks."generate:graphql"]
-description = "Regenerate the GraphQL server, models, and resolver stubs"
-run = ["go tool gqlgen generate", "golangci-lint fmt internal/graph"]
+description = "Regenerate the GraphQL server and models using sqlc identities"
+depends = ["generate:sql"]
+run = ["go run ./internal/graph/generate", "golangci-lint fmt internal/graph"]
 
 [tasks.fmt]
 description = "Format Go and UI source"
