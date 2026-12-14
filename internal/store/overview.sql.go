@@ -108,31 +108,6 @@ func (q *Queries) GetOverview(ctx context.Context, asOf int64) (GetOverviewRow, 
 	return i, err
 }
 
-const nextDueLoan = `-- name: NextDueLoan :one
-SELECT id, equipment_id, member_id, checked_out_at, due_at, returned_at FROM loans
-WHERE returned_at IS NULL AND (due_at, id) > (CAST(?1 AS INTEGER), CAST(?2 AS INTEGER))
-ORDER BY due_at, id LIMIT 1
-`
-
-type NextDueLoanParams struct {
-	AfterDue int64
-	AfterID  int64
-}
-
-func (q *Queries) NextDueLoan(ctx context.Context, arg NextDueLoanParams) (Loan, error) {
-	row := q.db.QueryRowContext(ctx, nextDueLoan, arg.AfterDue, arg.AfterID)
-	var i Loan
-	err := row.Scan(
-		&i.ID,
-		&i.EquipmentID,
-		&i.MemberID,
-		&i.CheckedOutAt,
-		&i.DueAt,
-		&i.ReturnedAt,
-	)
-	return i, err
-}
-
 const recentActivity = `-- name: RecentActivity :many
 SELECT id, loan_id, kind, occurred_at, due_at FROM lending_activity ORDER BY occurred_at DESC, id DESC LIMIT ?
 `

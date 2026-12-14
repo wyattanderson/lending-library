@@ -86,14 +86,6 @@ func (r *loanResolver) Borrower(ctx context.Context, obj *model.Loan) (*model.Me
 }
 
 // Overview is the resolver for the overview field.
-func (r *loanBecameOverdueResolver) Overview(
-	ctx context.Context,
-	obj *model.LoanBecameOverdue,
-) (*model.WorkshopOverview, error) {
-	return loadersFor(ctx).overview()
-}
-
-// Overview is the resolver for the overview field.
 func (r *loanChangeResolver) Overview(
 	ctx context.Context,
 	obj *model.LoanChange,
@@ -158,7 +150,7 @@ func (r *mutationResolver) ReturnLoan(
 	case err != nil:
 		return nil, err
 	}
-	return r.loanChanged(ctx, change), nil
+	return loadersFor(ctx).cacheLoanChange(change), nil
 }
 
 // ExtendLoan is the resolver for the extendLoan field.
@@ -182,7 +174,7 @@ func (r *mutationResolver) ExtendLoan(
 	case err != nil:
 		return nil, err
 	}
-	return r.loanChanged(ctx, change), nil
+	return loadersFor(ctx).cacheLoanChange(change), nil
 }
 
 // UpdateEquipment is the resolver for the updateEquipment field.
@@ -215,7 +207,6 @@ func (r *mutationResolver) SetMemberStatus(
 	}
 	change := &model.MemberChange{Member: member(row)}
 	loadersFor(ctx).members.Prime(id, change.Member)
-	r.changes.publish(change)
 	return change, nil
 }
 
@@ -312,13 +303,6 @@ func (r *queryResolver) Loan(ctx context.Context, id string) (*model.Loan, error
 	return lookup(ctx, loadersFor(ctx).loans, "loan", id)
 }
 
-// WorkshopChanged is the resolver for the workshopChanged field.
-func (r *subscriptionResolver) WorkshopChanged(
-	ctx context.Context,
-) (<-chan model.WorkshopChange, error) {
-	return r.changes.subscribe(ctx, r.store), nil
-}
-
 // RecentActivity is the resolver for the recentActivity field.
 func (r *workshopOverviewResolver) RecentActivity(
 	ctx context.Context,
@@ -352,11 +336,6 @@ func (r *Resolver) LendingActivity() LendingActivityResolver { return &lendingAc
 // Loan returns LoanResolver implementation.
 func (r *Resolver) Loan() LoanResolver { return &loanResolver{r} }
 
-// LoanBecameOverdue returns LoanBecameOverdueResolver implementation.
-func (r *Resolver) LoanBecameOverdue() LoanBecameOverdueResolver {
-	return &loanBecameOverdueResolver{r}
-}
-
 // LoanChange returns LoanChangeResolver implementation.
 func (r *Resolver) LoanChange() LoanChangeResolver { return &loanChangeResolver{r} }
 
@@ -369,22 +348,17 @@ func (r *Resolver) Mutation() MutationResolver { return &mutationResolver{r} }
 // Query returns QueryResolver implementation.
 func (r *Resolver) Query() QueryResolver { return &queryResolver{r} }
 
-// Subscription returns SubscriptionResolver implementation.
-func (r *Resolver) Subscription() SubscriptionResolver { return &subscriptionResolver{r} }
-
 // WorkshopOverview returns WorkshopOverviewResolver implementation.
 func (r *Resolver) WorkshopOverview() WorkshopOverviewResolver { return &workshopOverviewResolver{r} }
 
 type (
-	equipmentResolver         struct{ *Resolver }
-	equipmentChangeResolver   struct{ *Resolver }
-	lendingActivityResolver   struct{ *Resolver }
-	loanResolver              struct{ *Resolver }
-	loanBecameOverdueResolver struct{ *Resolver }
-	loanChangeResolver        struct{ *Resolver }
-	memberResolver            struct{ *Resolver }
-	mutationResolver          struct{ *Resolver }
-	queryResolver             struct{ *Resolver }
-	subscriptionResolver      struct{ *Resolver }
-	workshopOverviewResolver  struct{ *Resolver }
+	equipmentResolver        struct{ *Resolver }
+	equipmentChangeResolver  struct{ *Resolver }
+	lendingActivityResolver  struct{ *Resolver }
+	loanResolver             struct{ *Resolver }
+	loanChangeResolver       struct{ *Resolver }
+	memberResolver           struct{ *Resolver }
+	mutationResolver         struct{ *Resolver }
+	queryResolver            struct{ *Resolver }
+	workshopOverviewResolver struct{ *Resolver }
 )

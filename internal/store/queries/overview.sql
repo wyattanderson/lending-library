@@ -18,8 +18,3 @@ SELECT * FROM lending_activity ORDER BY occurred_at DESC, id DESC LIMIT ?;
 
 -- name: ActivitiesByIDs :many
 SELECT * FROM lending_activity WHERE id IN (sqlc.slice('ids'));
-
--- name: NextDueLoan :one
-SELECT * FROM loans
-WHERE returned_at IS NULL AND (due_at, id) > (CAST(sqlc.arg(after_due) AS INTEGER), CAST(sqlc.arg(after_id) AS INTEGER))
-ORDER BY due_at, id LIMIT 1;

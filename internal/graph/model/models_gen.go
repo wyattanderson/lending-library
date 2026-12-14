@@ -42,10 +42,6 @@ type UserError interface {
 	GetMessage() string
 }
 
-type WorkshopChange interface {
-	IsWorkshopChange()
-}
-
 type Category struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -78,8 +74,6 @@ type EquipmentChange struct {
 }
 
 func (EquipmentChange) IsUpdateEquipmentResult() {}
-
-func (EquipmentChange) IsWorkshopChange() {}
 
 type EquipmentConnection struct {
 	Edges      []*EquipmentEdge `json:"edges"`
@@ -171,13 +165,6 @@ func (LoanAlreadyReturnedError) IsExtendLoanResult() {}
 func (LoanAlreadyReturnedError) IsUserError()            {}
 func (this LoanAlreadyReturnedError) GetMessage() string { return this.Message }
 
-// A due time passed without a write. No lending activity was recorded.
-type LoanBecameOverdue struct {
-	Loan *Loan `json:"loan"`
-}
-
-func (LoanBecameOverdue) IsWorkshopChange() {}
-
 // Select loan.equipment and loan.borrower for their state after the write.
 type LoanChange struct {
 	Loan     *Loan            `json:"loan"`
@@ -189,8 +176,6 @@ func (LoanChange) IsCheckOutEquipmentResult() {}
 func (LoanChange) IsReturnLoanResult() {}
 
 func (LoanChange) IsExtendLoanResult() {}
-
-func (LoanChange) IsWorkshopChange() {}
 
 // Newest checkouts first, with ties broken by descending loan ID.
 type LoanConnection struct {
@@ -230,8 +215,6 @@ type MemberChange struct {
 }
 
 func (MemberChange) IsSetMemberStatusResult() {}
-
-func (MemberChange) IsWorkshopChange() {}
 
 type MemberConnection struct {
 	Edges      []*MemberEdge `json:"edges"`

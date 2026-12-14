@@ -12,8 +12,7 @@ import (
 
 // Resolver holds dependencies shared by the GraphQL resolvers.
 type Resolver struct {
-	store   *store.Store
-	changes changes
+	store *store.Store
 }
 
 const workshopID = "workshop"

@@ -48,9 +48,7 @@ func newMux(cfg config.Config, s *store.Store, tp trace.TracerProvider) (http.Ha
 }
 
 func newHTTPServer(cfg config.Config, mux http.Handler, logger *slog.Logger) *http.Server {
-	ctx, cancel := context.WithCancel(context.Background())
-	server := &http.Server{
-		BaseContext:       func(net.Listener) context.Context { return ctx },
+	return &http.Server{
 		Addr:              cfg.HTTP.Listen,
 		Handler:           mux,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
@@ -58,9 +56,6 @@ func newHTTPServer(cfg config.Config, mux http.Handler, logger *slog.Logger) *ht
 		ReadTimeout:       15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	// Let open subscription streams finish during graceful shutdown.
-	server.RegisterOnShutdown(cancel)
-	return server
 }
 
 func registerHTTP(

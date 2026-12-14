@@ -305,16 +305,3 @@ type NotFoundError implements UserError {
   message: String!
   requestedId: ID!
 }
-
-type Subscription {
-  """Committed changes across sessions, including loans becoming overdue."""
-  workshopChanged: WorkshopChange!
-}
-
-union WorkshopChange = LoanChange | EquipmentChange | MemberChange | LoanBecameOverdue
-
-"""A due time passed without a write. No lending activity was recorded."""
-type LoanBecameOverdue {
-  loan: Loan!
-  overview: WorkshopOverview!
-}

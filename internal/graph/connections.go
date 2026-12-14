@@ -200,7 +200,7 @@ func (r *Resolver) listLoans(
 			ctx,
 			store.ListLoansParams{
 				LoanFilter: string(filter),
-				AsOf:       l.asOf(),
+				AsOf:       l.asOf,
 				AfterID:    p.id,
 				AfterTime:  p.checkedOutAt,
 				PageSize:   p.limit(),
@@ -214,7 +214,7 @@ func (r *Resolver) listLoans(
 	if graphql.FieldRequested(ctx, "totalCount") {
 		total, err = r.store.CountLoans(
 			ctx,
-			store.CountLoansParams{LoanFilter: string(filter), AsOf: l.asOf()},
+			store.CountLoansParams{LoanFilter: string(filter), AsOf: l.asOf},
 		)
 		if err != nil {
 			return nil, err

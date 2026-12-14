@@ -71,7 +71,6 @@ beyond the loaded pages. Keep paging and check for missing or duplicate items.
 | Cache consistency | Follow a return through item and member details, filtered loan lists, and overview counts. |
 | Stale data | Try to borrow an item that still looks available after another tab checked it out. |
 | Partial rendering | Show item details while lending history is still loading. |
-| Subscriptions (stretch goal) | Update availability, recent activity, and overdue counts across open sessions. |
 
 ## Scope
 
@@ -84,4 +83,4 @@ simulate another administrator checking items out and returning them.
 Initially, work with the seeded equipment and leave creation and deletion out.
 Authentication, authorization, multiple tenants, audit logging, image uploads,
 reservations, notifications, fines, payments, and external integrations are out
-of scope. Subscriptions can wait until the other exercises work.
+of scope.

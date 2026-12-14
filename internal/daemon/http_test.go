@@ -50,7 +50,7 @@ func TestHTTPServer(t *testing.T) {
 		"__schema": {
 			"queryType": {"name": "Query"},
 			"mutationType": {"name": "Mutation"},
-			"subscriptionType": {"name": "Subscription"}
+			"subscriptionType": null
 		},
 		"__type": {"kind": "SCALAR"}
 	}}`, string(body))

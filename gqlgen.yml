@@ -76,7 +76,3 @@ models:
     fields:
       overview:
         resolver: true
-  LoanBecameOverdue:
-    fields:
-      overview:
-        resolver: true

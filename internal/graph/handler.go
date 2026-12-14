@@ -4,7 +4,6 @@ package graph
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/handler"
@@ -26,14 +25,12 @@ func NewHandler(s *store.Store, tp trace.TracerProvider, queries PersistedQuerie
 	server.AddTransport(transport.GET{})
 	// Check for incremental delivery with @defer before the general JSON POST transport.
 	server.AddTransport(transport.MultipartMixed{})
-	server.AddTransport(transport.SSE{})
 	server.AddTransport(transport.POST{})
 	server.Use(queries)
 	if !queries.Production {
 		server.Use(extension.Introspection{})
 	}
-	// Query siblings share a cache. Each subscription event and each serial
-	// mutation field must see changes made since the previous result.
+	// Query siblings share a cache. Each serial mutation field gets a fresh one.
 	server.AroundOperations(
 		func(ctx context.Context, next graphql.OperationHandler) graphql.ResponseHandler {
 			op := graphql.GetOperationContext(ctx)
@@ -46,23 +43,10 @@ func NewHandler(s *store.Store, tp trace.TracerProvider, queries PersistedQuerie
 			} else {
 				span.SetName(kind)
 			}
-			switch op.Operation.Operation {
-			case ast.Query:
-				return next(withLoaders(ctx, s))
-			case ast.Subscription:
-				if !strings.Contains(op.Headers.Get("Accept"), "text/event-stream") {
-					span.SetStatus(codes.Error, "subscriptions require an event stream")
-					return graphql.OneShot(
-						graphql.ErrorResponse(ctx, "subscriptions require an event stream"),
-					)
-				}
-				responses := next(ctx)
-				return func(ctx context.Context) *graphql.Response {
-					return responses(withLoaders(ctx, s))
-				}
-			default:
-				return next(ctx)
+			if op.Operation.Operation == ast.Query {
+				ctx = withLoaders(ctx, s)
 			}
+			return next(ctx)
 		},
 	)
 	server.AroundRootFields(func(ctx context.Context, next graphql.RootResolver) graphql.Marshaler {
@@ -85,7 +69,7 @@ func NewHandler(s *store.Store, tp trace.TracerProvider, queries PersistedQuerie
 		},
 	)
 	// Operation middleware returns before gqlgen executes the response handler.
-	// Keep the span open through the last incremental or streamed response.
+	// Keep the span open through the last incremental response.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, span := tracer.Start(r.Context(), "graphql")
 		defer span.End()

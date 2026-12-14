@@ -305,59 +305,22 @@ func TestInvalidOperation(t *testing.T) {
 	h.ServeHTTP(rec, request(t, "{ unknownField }"))
 	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
 	assert.Contains(t, rec.Body.String(), "unknownField")
-	got := execute(t, h, "subscription {workshopChanged {__typename}}")
-	assert.Contains(t, got, "subscriptions require an event stream")
 }
 
-func TestSubscription(t *testing.T) {
+func TestOverdueOnNextQuery(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, _ := workshop(t)
-		req := request(t, `subscription{workshopChanged{__typename
- ...on LoanChange{loan{status borrower{activeLoanCount}}}
- ...on LoanBecameOverdue{loan{isOverdue} overview{overdueLoanCount}}
+		got := execute(t, h, `mutation {
+ checkOutEquipment(input:{equipmentId:"equipment-1",memberId:"member-1",dueAt:"2000-01-01T01:00:00Z"}){
+ ...on LoanChange{loan{isOverdue} overview{overdueLoanCount}}
  }}`)
-		ctx, cancel := context.WithCancel(req.Context())
-		defer cancel()
-		req.Header.Set("Accept", "text/event-stream")
-		rec := httptest.NewRecorder()
-		go h.ServeHTTP(rec, req.WithContext(ctx))
-		synctest.Wait()
+		require.JSONEq(t, `{"data":{"checkOutEquipment":{
+ "loan":{"isOverdue":false},"overview":{"overdueLoanCount":0}}}}`, got)
 
-		got := execute(
-			t,
-			h,
-			`mutation {checkOutEquipment(input:{equipmentId:"equipment-1",memberId:"member-1",dueAt:"2000-01-01T01:00:00Z"}){__typename}}`,
-		)
-		require.JSONEq(t, `{"data":{"checkOutEquipment":{"__typename":"LoanChange"}}}`, got)
 		time.Sleep(2 * time.Hour)
-		got = execute(t, h, `mutation {returnLoan(loanId:"loan-1"){__typename}}`)
-		require.JSONEq(t, `{"data":{"returnLoan":{"__typename":"LoanChange"}}}`, got)
-		time.Sleep(time.Second)
-		cancel()
-		synctest.Wait()
-		assert.Equal(t, "text/event-stream", rec.Header().Get("Content-Type"))
-		var events []string
-		for line := range strings.SplitSeq(rec.Body.String(), "\n") {
-			if data, ok := strings.CutPrefix(line, "data: "); ok {
-				events = append(events, data)
-			}
-		}
-		require.Len(t, events, 3, rec.Body.String())
-		assert.JSONEq(
-			t,
-			`{"data":{"workshopChanged":{"__typename":"LoanChange","loan":{"status":"ACTIVE","borrower":{"activeLoanCount":1}}}}}`,
-			events[0],
-		)
-		assert.JSONEq(
-			t,
-			`{"data":{"workshopChanged":{"__typename":"LoanBecameOverdue","loan":{"isOverdue":true},"overview":{"overdueLoanCount":1}}}}`,
-			events[1],
-		)
-		assert.JSONEq(
-			t,
-			`{"data":{"workshopChanged":{"__typename":"LoanChange","loan":{"status":"RETURNED","borrower":{"activeLoanCount":0}}}}}`,
-			events[2],
-		)
+		got = execute(t, h, `{loan(id:"loan-1"){isOverdue} overview{overdueLoanCount}}`)
+		assert.JSONEq(t, `{"data":{
+ "loan":{"isOverdue":true},"overview":{"overdueLoanCount":1}}}`, got)
 	})
 }
 

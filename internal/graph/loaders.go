@@ -15,7 +15,7 @@ import (
 type loaderKey struct{}
 
 type loaders struct {
-	asOf       func() int64
+	asOf       int64
 	overview   func() (*model.WorkshopOverview, error)
 	categories *dataloadgen.Loader[int64, *model.Category]
 	equipment  *dataloadgen.Loader[int64, *model.Equipment]
@@ -63,8 +63,7 @@ func byID[R, T any](
 }
 
 func withLoaders(ctx context.Context, s *store.Store) context.Context {
-	// Subscription responses can wait for an event before resolving any fields.
-	asOf := sync.OnceValue(func() int64 { return time.Now().UnixMicro() })
+	asOf := time.Now().UnixMicro()
 	l := &loaders{
 		asOf: asOf,
 		categories: byID(
@@ -80,7 +79,7 @@ func withLoaders(ctx context.Context, s *store.Store) context.Context {
 			func(m store.Member) (int64, *model.Member) { return m.ID, member(m) },
 		),
 		overview: sync.OnceValues(func() (*model.WorkshopOverview, error) {
-			return readOverview(ctx, s, asOf())
+			return readOverview(ctx, s, asOf)
 		}),
 		activities: byID(
 			s.ActivitiesByIDs,
@@ -122,7 +121,7 @@ func withLoaders(ctx context.Context, s *store.Store) context.Context {
 }
 
 func (l *loaders) cacheLoan(row store.Loan) *model.Loan {
-	v := loan(row, l.asOf())
+	v := loan(row, l.asOf)
 	l.loans.Prime(row.ID, v)
 	if !row.ReturnedAt.Valid {
 		l.current.Prime(row.EquipmentID, v)

@@ -53,7 +53,6 @@ func TestProductionRejectsUnpersistedQueries(t *testing.T) {
 		{"text and ID", `{"query":"{ __typename }","extensions":{"persistedQuery":{"version":1,"sha256Hash":"known"}}}`, ""},
 		{"JSON", `{"query":"{ __typename }"}`, "application/json"},
 		{"multipart", `{"query":"{ __typename }"}`, "multipart/mixed"},
-		{"stream", `{"query":"{ __typename }"}`, "text/event-stream"},
 		{"GET", "", ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -77,9 +76,7 @@ func TestProductionRejectsUnpersistedQueries(t *testing.T) {
 			h.ServeHTTP(rec, req)
 			assert.Contains(t, rec.Body.String(), "persisted query ID")
 			assert.NotContains(t, rec.Body.String(), `"__typename"`)
-			if tt.accept != "text/event-stream" {
-				assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
-			}
+			assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
 		})
 	}
 }

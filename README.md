@@ -115,14 +115,9 @@ lookups and mutations. For example, `node(id: "member-1")` looks up member 1.
 
 The [resolvers](internal/graph/schema.resolvers.go) use
 [dataloadgen](https://github.com/vikstrous/dataloadgen) to batch nested
-lookups and reuse rows already read by a query. Each serial mutation and
-subscription event gets a fresh cache. Pass the previous page's `endCursor`
-as `after` with the same filters to continue a connection.
-
-For `subscription { workshopChanged { __typename } }`, POST JSON to
-`/graphql` with `Accept: text/event-stream`. Subscribers see commits made
-through this service instance and loans becoming overdue. A shared timer
-tracks the next due date while clients are connected.
+lookups and reuse rows already read by a query. Each top-level mutation
+field gets a fresh cache. Pass the previous page's `endCursor` as `after`
+with the same filters to continue a connection.
 
 Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to
 `serve --config`, set `LENDING_LIBRARY_HTTP__LISTEN`, or pass `serve --listen`.

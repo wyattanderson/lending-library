@@ -33,12 +33,10 @@ type ResolverRoot interface {
 	EquipmentChange() EquipmentChangeResolver
 	LendingActivity() LendingActivityResolver
 	Loan() LoanResolver
-	LoanBecameOverdue() LoanBecameOverdueResolver
 	LoanChange() LoanChangeResolver
 	Member() MemberResolver
 	Mutation() MutationResolver
 	Query() QueryResolver
-	Subscription() SubscriptionResolver
 	WorkshopOverview() WorkshopOverviewResolver
 }
 
@@ -114,11 +112,6 @@ type ComplexityRoot struct {
 	LoanAlreadyReturnedError struct {
 		Loan    func(childComplexity int) int
 		Message func(childComplexity int) int
-	}
-
-	LoanBecameOverdue struct {
-		Loan     func(childComplexity int) int
-		Overview func(childComplexity int) int
 	}
 
 	LoanChange struct {
@@ -206,10 +199,6 @@ type ComplexityRoot struct {
 		Overview      func(childComplexity int) int
 	}
 
-	Subscription struct {
-		WorkshopChanged func(childComplexity int) int
-	}
-
 	WorkshopOverview struct {
 		ActiveLoanCount                func(childComplexity int) int
 		AvailableEquipmentCount        func(childComplexity int) int
@@ -244,9 +233,6 @@ type LoanResolver interface {
 	Equipment(ctx context.Context, obj *model.Loan) (*model.Equipment, error)
 	Borrower(ctx context.Context, obj *model.Loan) (*model.Member, error)
 }
-type LoanBecameOverdueResolver interface {
-	Overview(ctx context.Context, obj *model.LoanBecameOverdue) (*model.WorkshopOverview, error)
-}
 type LoanChangeResolver interface {
 	Overview(ctx context.Context, obj *model.LoanChange) (*model.WorkshopOverview, error)
 }
@@ -273,9 +259,6 @@ type QueryResolver interface {
 	Member(ctx context.Context, id string) (*model.Member, error)
 	Loans(ctx context.Context, filter model.LoanFilter, first int32, after *string) (*model.LoanConnection, error)
 	Loan(ctx context.Context, id string) (*model.Loan, error)
-}
-type SubscriptionResolver interface {
-	WorkshopChanged(ctx context.Context) (<-chan model.WorkshopChange, error)
 }
 type WorkshopOverviewResolver interface {
 	RecentActivity(ctx context.Context, obj *model.WorkshopOverview, limit int32) ([]*model.LendingActivity, error)
@@ -536,19 +519,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.LoanAlreadyReturnedError.Message(childComplexity), true
-
-	case "LoanBecameOverdue.loan":
-		if e.ComplexityRoot.LoanBecameOverdue.Loan == nil {
-			break
-		}
-
-		return e.ComplexityRoot.LoanBecameOverdue.Loan(childComplexity), true
-	case "LoanBecameOverdue.overview":
-		if e.ComplexityRoot.LoanBecameOverdue.Overview == nil {
-			break
-		}
-
-		return e.ComplexityRoot.LoanBecameOverdue.Overview(childComplexity), true
 
 	case "LoanChange.activity":
 		if e.ComplexityRoot.LoanChange.Activity == nil {
@@ -910,13 +880,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Query.Overview(childComplexity), true
 
-	case "Subscription.workshopChanged":
-		if e.ComplexityRoot.Subscription.WorkshopChanged == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Subscription.WorkshopChanged(childComplexity), true
-
 	case "WorkshopOverview.activeLoanCount":
 		if e.ComplexityRoot.WorkshopOverview.ActiveLoanCount == nil {
 			break
@@ -1033,23 +996,6 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			ctx = graphql.WithLazyInputUnmarshalerIndex(ctx, inputUnmarshalers)
 			data := ec._Mutation(ctx, opCtx.Operation.SelectionSet)
 			var buf bytes.Buffer
-			data.MarshalGQL(&buf)
-
-			return &graphql.Response{
-				Data: buf.Bytes(),
-			}
-		}
-	case ast.Subscription:
-		next := ec._Subscription(ctx, opCtx.Operation.SelectionSet)
-
-		var buf bytes.Buffer
-		return func(ctx context.Context) *graphql.Response {
-			buf.Reset()
-			data := next(ctx)
-
-			if data == nil {
-				return nil
-			}
 			data.MarshalGQL(&buf)
 
 			return &graphql.Response{
@@ -1388,19 +1334,6 @@ type LoanAlreadyReturnedError implements UserError {
 type NotFoundError implements UserError {
   message: String!
   requestedId: ID!
-}
-
-type Subscription {
-  """Committed changes across sessions, including loans becoming overdue."""
-  workshopChanged: WorkshopChange!
-}
-
-union WorkshopChange = LoanChange | EquipmentChange | MemberChange | LoanBecameOverdue
-
-"""A due time passed without a write. No lending activity was recorded."""
-type LoanBecameOverdue {
-  loan: Loan!
-  overview: WorkshopOverview!
 }
 `, BuiltIn: false},
 }
@@ -3123,70 +3056,6 @@ func (ec *executionContext) fieldContext_LoanAlreadyReturnedError_loan(_ context
 	return fc, nil
 }
 
-func (ec *executionContext) _LoanBecameOverdue_loan(ctx context.Context, field graphql.CollectedField, obj *model.LoanBecameOverdue) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_LoanBecameOverdue_loan(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Loan, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *model.Loan) graphql.Marshaler {
-			return ec.marshalNLoan2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐLoan(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_LoanBecameOverdue_loan(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "LoanBecameOverdue",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_Loan(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _LoanBecameOverdue_overview(ctx context.Context, field graphql.CollectedField, obj *model.LoanBecameOverdue) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_LoanBecameOverdue_overview(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.LoanBecameOverdue().Overview(ctx, obj)
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *model.WorkshopOverview) graphql.Marshaler {
-			return ec.marshalNWorkshopOverview2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐWorkshopOverview(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_LoanBecameOverdue_overview(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "LoanBecameOverdue",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_WorkshopOverview(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _LoanChange_loan(ctx context.Context, field graphql.CollectedField, obj *model.LoanChange) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -4739,29 +4608,6 @@ func (ec *executionContext) fieldContext_Query___schema(_ context.Context, field
 		},
 	}
 	return fc, nil
-}
-
-func (ec *executionContext) _Subscription_workshopChanged(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
-	return graphql.ResolveFieldStream(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Subscription_workshopChanged(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Subscription().WorkshopChanged(ctx)
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.WorkshopChange) graphql.Marshaler {
-			return ec.marshalNWorkshopChange2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐWorkshopChange(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Subscription_workshopChanged(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Subscription", field, true, true, "WorkshopChange")
 }
 
 func (ec *executionContext) _WorkshopOverview_id(ctx context.Context, field graphql.CollectedField, obj *model.WorkshopOverview) (ret graphql.Marshaler) {
@@ -6552,47 +6398,6 @@ func (ec *executionContext) _UserError(ctx context.Context, sel ast.SelectionSet
 	}
 }
 
-func (ec *executionContext) _WorkshopChange(ctx context.Context, sel ast.SelectionSet, obj model.WorkshopChange) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.MemberChange:
-		return ec._MemberChange(ctx, sel, &obj)
-	case *model.MemberChange:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._MemberChange(ctx, sel, obj)
-	case model.LoanChange:
-		return ec._LoanChange(ctx, sel, &obj)
-	case *model.LoanChange:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._LoanChange(ctx, sel, obj)
-	case model.LoanBecameOverdue:
-		return ec._LoanBecameOverdue(ctx, sel, &obj)
-	case *model.LoanBecameOverdue:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._LoanBecameOverdue(ctx, sel, obj)
-	case model.EquipmentChange:
-		return ec._EquipmentChange(ctx, sel, &obj)
-	case *model.EquipmentChange:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._EquipmentChange(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of WorkshopChange must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
 // endregion ************************** interface.gotpl ***************************
 
 // region    **************************** object.gotpl ****************************
@@ -6707,7 +6512,7 @@ func (ec *executionContext) _Equipment(ctx context.Context, sel ast.SelectionSet
 	return out
 }
 
-var equipmentChangeImplementors = []string{"EquipmentChange", "UpdateEquipmentResult", "WorkshopChange"}
+var equipmentChangeImplementors = []string{"EquipmentChange", "UpdateEquipmentResult"}
 
 func (ec *executionContext) _EquipmentChange(ctx context.Context, sel ast.SelectionSet, obj *model.EquipmentChange) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, equipmentChangeImplementors)
@@ -7098,46 +6903,7 @@ func (ec *executionContext) _LoanAlreadyReturnedError(ctx context.Context, sel a
 	return out
 }
 
-var loanBecameOverdueImplementors = []string{"LoanBecameOverdue", "WorkshopChange"}
-
-func (ec *executionContext) _LoanBecameOverdue(ctx context.Context, sel ast.SelectionSet, obj *model.LoanBecameOverdue) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, loanBecameOverdueImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("LoanBecameOverdue")
-		case "loan":
-			out.Values[i] = ec._LoanBecameOverdue_loan(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				atomic.AddUint32(&out.Invalids, 1)
-			}
-		case "overview":
-			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
-				true, true,
-				func(ctx context.Context) graphql.Marshaler {
-					return ec._LoanBecameOverdue_overview(ctx, field, obj)
-				})
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var loanChangeImplementors = []string{"LoanChange", "CheckOutEquipmentResult", "ReturnLoanResult", "ExtendLoanResult", "WorkshopChange"}
+var loanChangeImplementors = []string{"LoanChange", "CheckOutEquipmentResult", "ReturnLoanResult", "ExtendLoanResult"}
 
 func (ec *executionContext) _LoanChange(ctx context.Context, sel ast.SelectionSet, obj *model.LoanChange) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, loanChangeImplementors)
@@ -7366,7 +7132,7 @@ func (ec *executionContext) _Member(ctx context.Context, sel ast.SelectionSet, o
 	return out
 }
 
-var memberChangeImplementors = []string{"MemberChange", "SetMemberStatusResult", "WorkshopChange"}
+var memberChangeImplementors = []string{"MemberChange", "SetMemberStatusResult"}
 
 func (ec *executionContext) _MemberChange(ctx context.Context, sel ast.SelectionSet, obj *model.MemberChange) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, memberChangeImplementors)
@@ -7783,26 +7549,6 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 	}
 
 	return out
-}
-
-var subscriptionImplementors = []string{"Subscription"}
-
-func (ec *executionContext) _Subscription(ctx context.Context, sel ast.SelectionSet) func(ctx context.Context) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, subscriptionImplementors)
-	ctx = graphql.WithFieldContext(ctx, &graphql.FieldContext{
-		Object: "Subscription",
-	})
-	if len(fields) != 1 {
-		graphql.AddErrorf(ctx, "must subscribe to exactly one stream")
-		return nil
-	}
-
-	switch fields[0].Name {
-	case "workshopChanged":
-		return ec._Subscription_workshopChanged(ctx, fields[0])
-	default:
-		panic("unknown field " + strconv.Quote(fields[0].Name))
-	}
 }
 
 var workshopOverviewImplementors = []string{"WorkshopOverview", "Node"}
@@ -8600,14 +8346,6 @@ func (ec *executionContext) marshalNUpdateEquipmentResult2githubᚗcomᚋwyattan
 		return graphql.Null
 	}
 	return ec._UpdateEquipmentResult(ctx, sel, v)
-}
-
-func (ec *executionContext) marshalNWorkshopChange2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐWorkshopChange(ctx context.Context, sel ast.SelectionSet, v model.WorkshopChange) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "WorkshopChange!")
-		return graphql.Null
-	}
-	return ec._WorkshopChange(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNWorkshopOverview2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐWorkshopOverview(ctx context.Context, sel ast.SelectionSet, v *model.WorkshopOverview) graphql.Marshaler {

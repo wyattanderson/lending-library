@@ -19,11 +19,9 @@ func invalidDueDate() *model.InvalidDueDateError {
 	}
 }
 
-func (r *Resolver) loanChanged(ctx context.Context, c store.LoanChange) *model.LoanChange {
-	l := loadersFor(ctx)
+func (l *loaders) cacheLoanChange(c store.LoanChange) *model.LoanChange {
 	change := &model.LoanChange{Loan: l.cacheLoan(c.Loan), Activity: activity(c.Activity)}
 	l.activities.Prime(c.Activity.ID, change.Activity)
-	r.changes.publish(change)
 	return change
 }
 
@@ -43,7 +41,7 @@ func (r *Resolver) checkOut(
 	l := loadersFor(ctx)
 	switch {
 	case err == nil:
-		return r.loanChanged(ctx, change), nil
+		return l.cacheLoanChange(change), nil
 	case errors.Is(err, sql.ErrNoRows):
 		item, err := optional(l.equipment.Load(ctx, itemID))
 		if err != nil {
@@ -123,6 +121,5 @@ func (r *Resolver) updateEquipment(
 	}
 	change := &model.EquipmentChange{Equipment: equipment(row)}
 	l.equipment.Prime(id, change.Equipment)
-	r.changes.publish(change)
 	return change, nil
 }

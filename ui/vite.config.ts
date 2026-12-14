@@ -18,7 +18,10 @@ export default defineConfig({
   ],
   resolve: { tsconfigPaths: true },
   server: {
-    fs: { allow: [".", "../graph/schema.graphql"] },
+    // Vite checks both the file path and the raw import used by the mocks.
+    fs: {
+      allow: [".", "../graph/schema.graphql", "../graph/schema.graphql?raw"],
+    },
     proxy: { "/graphql": "http://127.0.0.1:8080" },
   },
   build: {
