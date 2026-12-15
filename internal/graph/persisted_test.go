@@ -21,7 +21,7 @@ func TestPersistedQueries(t *testing.T) {
 		"extensions":{"persistedQuery":{"version":1,"sha256Hash":"known"}}}`
 	for _, production := range []bool{false, true} {
 		queries.Production = production
-		h := NewHandler(noop.NewTracerProvider(), queries)
+		h := NewHandler(noop.NewTracerProvider(), queries, nil)
 		req := httptest.NewRequestWithContext(
 			t.Context(),
 			http.MethodPost,
@@ -40,7 +40,7 @@ func TestProductionRejectsUnpersistedQueries(t *testing.T) {
 	h := NewHandler(noop.NewTracerProvider(), PersistedQueries{
 		Production: true,
 		Documents:  map[string]string{"known": "{ __typename }"},
-	})
+	}, nil)
 	for _, tt := range []struct {
 		name, body, accept string
 	}{

@@ -107,10 +107,12 @@ query text for Vite and GraphiQL while keeping the bundled UI working.
 When starting the binary directly, you can also select development mode
 with `production: false` in YAML or `LENDING_LIBRARY_PRODUCTION=false`.
 
-In development, open [GraphiQL](http://127.0.0.1:8080/playground)
-and run `{ __schema { queryType { name } } }` to inspect the schema.
-The datastore resolvers are currently disconnected.
-`GET /healthz` returns HTTP 200 without calling a resolver.
+In development, open [GraphiQL](http://127.0.0.1:8080/playground) and run
+`{ categories { id name } }`. A fresh database returns an empty list. To refetch
+a category, pass its ID to `node` and select `... on Category { name }`.
+Missing categories and other node kinds currently return `null`. The remaining
+root fields are still disconnected. `GET /healthz` returns HTTP 200 without
+calling a resolver.
 
 Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to
 `serve --config`, set `LENDING_LIBRARY_HTTP__LISTEN`, or pass `serve --listen`.
@@ -123,15 +125,23 @@ run `mise run generate:graphql`. This runs sqlc first, then uses the
 and models. Commit the updated generated files together.
 
 For each GraphQL `Node` with a same-named sqlc struct, the generator reads
-the kind from its `ID` field and embeds `model.RelayNode[K]`. Assign the
-typed row ID to `DBID`. The GraphQL `id` field derives its prefixed ULID
+the kind from its `ID` field and embeds `model.RelayNode[K]`. Use
+`RelayNode: model.NewRelayNode(row.ID)` in the conversion function. The
+GraphQL `id` field derives its prefixed ULID
 from that value. Other typed IDs on the row, such as `Loan.MemberID`,
 stay available to Go resolvers without appearing in the GraphQL schema.
 
 GraphQL IDs contain a nonempty prefix, an underscore, and a ULID. Parsing
 doesn't require a registry. Use `identity.As[identity.EquipmentKind](id)`
 to check the prefix and recover a typed ID, or pass a typed loader to
-`graph.LoadByNodeID(ctx, id, loaders.Equipment.Load)` to infer the kind.
+`graph.LoadByNodeID(ctx, id, loader.Load)` to infer the kind.
+
+Keep each model's converter, batch query adapter and resolvers together, as in
+[category.go](internal/graph/category.go). Declare a loader with
+[`loader.New`](internal/loader/loader.go)
+and register its Relay refetch path with `provideNode` in the
+[GraphQL module](internal/graph/module.go). Fx builds the prefix index at
+startup. Each operation creates only the loaders it uses.
 
 Nodes without a matching row keep an `identity.NodeID` field. For a
 singleton, use the zero ULID in its own namespace, for example

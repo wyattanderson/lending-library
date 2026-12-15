@@ -11,18 +11,14 @@ import (
 	"github.com/99designs/gqlgen/graphql/handler/transport"
 	"github.com/oklog/ulid/v2"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/fx"
+	"go.uber.org/fx/fxtest"
 
 	"github.com/wyattanderson/lending-library/internal/graph/model"
 	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/loader"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
-
-type nodeRoot struct {
-	ResolverRoot
-	query nodeQuery
-}
-
-func (r nodeRoot) Query() QueryResolver { return r.query }
 
 type nodeQuery struct {
 	QueryResolver
@@ -61,6 +57,31 @@ func TestLoadByNodeID(t *testing.T) {
 	require.Equal(t, []identity.EquipmentID{id}, loader.calls)
 }
 
+func TestInjectedNodeLoader(t *testing.T) {
+	id := identity.EquipmentID(ulid.Make())
+	item := &model.Equipment{RelayNode: model.NewRelayNode(id)}
+	fetch := func(_ context.Context, _ *store.Queries, _ []identity.EquipmentID) (map[identity.EquipmentID]*model.Equipment, error) {
+		return map[identity.EquipmentID]*model.Equipment{id: item}, nil
+	}
+	byID := loader.New(fetch)
+	db := &store.Queries{}
+	var root ResolverRoot
+	fxtest.New(t, Module, fx.Supply(db), provideNode(byID), fx.Populate(&root))
+
+	ctx := loader.WithScope(t.Context())
+	node, err := root.Query().Node(ctx, id.NodeID())
+	require.NoError(t, err)
+	require.Same(t, item, node)
+	// A typed resolver sees the result cached by the generic node lookup.
+	cached := byID(ctx, db)
+	require.False(t, cached.Prime(id, item))
+}
+
+func TestDuplicateNodePrefix(t *testing.T) {
+	_, err := newResolvers(resolverParams{Nodes: []nodeLookup{{prefix: "test"}, {prefix: "test"}}})
+	require.ErrorContains(t, err, "duplicate node loader")
+}
+
 func TestGeneratedNodeIDs(t *testing.T) {
 	row := store.Loan{
 		ID:          identity.LoanID(ulid.MustParse("01ARZ3NDEKTSV4RRFFQ69G5FAV")),
@@ -68,7 +89,7 @@ func TestGeneratedNodeIDs(t *testing.T) {
 		MemberID:    identity.MemberID(ulid.Make()),
 	}
 	loan := &model.Loan{
-		RelayNode:   model.RelayNode[identity.LoanKind]{DBID: row.ID},
+		RelayNode:   model.NewRelayNode(row.ID),
 		EquipmentID: row.EquipmentID,
 		MemberID:    row.MemberID,
 	}
@@ -76,7 +97,7 @@ func TestGeneratedNodeIDs(t *testing.T) {
 	query := nodeQuery{nodes: map[identity.NodeID]model.Node{
 		loan.GetID(): loan, overview.GetID(): overview,
 	}}
-	server := handler.New(NewExecutableSchema(Config{Resolvers: nodeRoot{query: query}}))
+	server := handler.New(NewExecutableSchema(Config{Resolvers: resolverRoot{query: query}}))
 	server.AddTransport(transport.POST{})
 	const body = `{
 		"query":"query Nodes($a: ID!, $b: ID!) { a: node(id: $a) { __typename id } b: node(id: $b) { __typename id } }",

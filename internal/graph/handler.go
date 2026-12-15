@@ -4,7 +4,6 @@ package graph
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/handler"
@@ -13,12 +12,14 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/wyattanderson/lending-library/internal/loader"
 )
 
 // NewHandler builds the GraphQL HTTP endpoint.
-func NewHandler(tp trace.TracerProvider, queries PersistedQueries) http.Handler {
+func NewHandler(tp trace.TracerProvider, queries PersistedQueries, root ResolverRoot) http.Handler {
 	tracer := tp.Tracer("github.com/wyattanderson/lending-library/internal/graph")
-	server := handler.New(NewExecutableSchema(Config{}))
+	server := handler.New(NewExecutableSchema(Config{Resolvers: root}))
 	server.AddTransport(transport.Options{})
 	server.AddTransport(transport.GET{})
 	// Check for incremental delivery with @defer before the general JSON POST transport.
@@ -40,7 +41,7 @@ func NewHandler(tp trace.TracerProvider, queries PersistedQueries) http.Handler 
 			} else {
 				span.SetName(kind)
 			}
-			return next(ctx)
+			return next(loader.WithScope(ctx))
 		},
 	)
 	server.AroundRootFields(func(ctx context.Context, next graphql.RootResolver) graphql.Marshaler {
@@ -48,11 +49,6 @@ func NewHandler(tp trace.TracerProvider, queries PersistedQueries) http.Handler 
 		field := graphql.GetRootFieldContext(ctx).Field.Name
 		ctx, span := tracer.Start(ctx, root+"."+field)
 		defer span.End()
-		// Only introspection is available until resolvers are wired in.
-		if !strings.HasPrefix(field, "__") {
-			graphql.AddErrorf(ctx, "%s.%s is not implemented", root, field)
-			return graphql.Null
-		}
 		return next(ctx)
 	})
 	server.AroundResponses(

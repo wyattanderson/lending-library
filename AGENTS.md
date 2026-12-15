@@ -9,6 +9,10 @@
   out, especially in daemon observation and reconciliation paths.
 - Embed templates and other large static assets from files instead of large
   string constants.
+- Keep model-specific queries, conversions, loaders, and resolvers together.
+  Shared infrastructure such as GraphQL handlers and loader setup must stay
+  model-agnostic. Register or inject model behavior at the composition boundary
+  and avoid field allowlists or switches over specific models in shared code.
 - Do not add defensive nil checks to internal constructors; callers own valid
   dependency wiring, and failures may surface naturally.
 - Do not reject zero, negative, or otherwise nonsensical configuration values

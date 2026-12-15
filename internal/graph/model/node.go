@@ -8,6 +8,11 @@ type RelayNode[K identity.Kind] struct {
 	DBID identity.ID[K]
 }
 
+// NewRelayNode infers the node kind from a typed row ID.
+func NewRelayNode[K identity.Kind](id identity.ID[K]) RelayNode[K] {
+	return RelayNode[K]{DBID: id}
+}
+
 // ID resolves the GraphQL id field.
 func (n RelayNode[K]) ID() identity.NodeID { return n.DBID.NodeID() }
 
