@@ -38,20 +38,21 @@ func (queryResolver) EquipmentItem(
 	return nil, unimplemented(ctx)
 }
 
-func (queryResolver) Members(
+func (memberResolver) ActiveLoans(
 	ctx context.Context,
-	_ *string,
+	_ *model.Member,
 	_ int32,
 	_ *string,
-) (*model.MemberConnection, error) {
+) (*model.LoanConnection, error) {
 	return nil, unimplemented(ctx)
 }
 
-func (queryResolver) LoanLimit(ctx context.Context) (int32, error) {
-	return 0, unimplemented(ctx)
-}
-
-func (queryResolver) Member(ctx context.Context, _ identity.NodeID) (*model.Member, error) {
+func (memberResolver) LoanHistory(
+	ctx context.Context,
+	_ *model.Member,
+	_ int32,
+	_ *string,
+) (*model.LoanConnection, error) {
 	return nil, unimplemented(ctx)
 }
 

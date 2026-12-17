@@ -24,11 +24,11 @@ func TestUnwiredRootFields(t *testing.T) {
 	h := NewHandler(
 		noop.NewTracerProvider(),
 		PersistedQueries{},
-		resolverRoot{query: queryResolver{}},
+		&resolverRoot{},
 	)
-	query := url.QueryEscape("{ categories: members { totalCount } }")
+	query := url.QueryEscape("{ categories: loans { totalCount } }")
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/graphql?query="+query, nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	assert.Contains(t, rec.Body.String(), "Query.members is not implemented")
+	assert.Contains(t, rec.Body.String(), "Query.loans is not implemented")
 }

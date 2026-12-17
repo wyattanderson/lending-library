@@ -6,4 +6,5 @@ import "go.uber.org/fx"
 var Module = fx.Module("graph",
 	fx.Provide(newResolvers),
 	provideNode(categoryByID),
+	provideNode(memberByID),
 )

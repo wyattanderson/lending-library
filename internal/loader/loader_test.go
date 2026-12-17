@@ -2,14 +2,49 @@ package loader_test
 
 import (
 	"context"
+	"errors"
+	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/vikstrous/dataloadgen"
 
 	"github.com/wyattanderson/lending-library/internal/loader"
 )
+
+func TestIndexedLoader(t *testing.T) {
+	type row struct {
+		id   int
+		name string
+	}
+	failure := errors.New("query failed")
+	query := func(source string, _ context.Context, keys []int) ([]row, error) {
+		if source == "offline" {
+			return nil, failure
+		}
+		// A batch query can return a subset of the keys in a different order.
+		var rows []row
+		for _, id := range keys {
+			if id != 2 {
+				rows = append(rows, row{id, source})
+			}
+		}
+		slices.Reverse(rows)
+		return rows, nil
+	}
+	byID := loader.NewIndexed(query, func(r row) (int, string) {
+		return r.id, r.name + strconv.Itoa(r.id)
+	})
+	ctx := loader.WithScope(t.Context())
+	values, err := byID(ctx, "item").LoadAll(ctx, []int{1, 2, 3, 1})
+	require.ErrorIs(t, err, dataloadgen.ErrNotFound)
+	require.Equal(t, []string{"item1", "", "item3", "item1"}, values)
+	_, err = byID(ctx, "offline").Load(ctx, 1)
+	require.ErrorIs(t, err, failure)
+}
 
 func TestScopeIsolation(t *testing.T) {
 	fetch := func(_ context.Context, source string, keys []int) (map[int]string, error) {

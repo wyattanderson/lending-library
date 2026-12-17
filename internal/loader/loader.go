@@ -29,6 +29,27 @@ func WithScope(ctx context.Context) context.Context {
 // Factory returns the loader for a data source in the current scope.
 type Factory[S comparable, K comparable, V any] func(context.Context, S) *dataloadgen.Loader[K, V]
 
+// NewIndexed adapts a batch query that returns at most one row per key.
+// Pass the query as a method expression and project each row to its key and
+// value. Rows can arrive in any order. Missing keys stay absent.
+func NewIndexed[S comparable, K comparable, R, V any](
+	query func(S, context.Context, []K) ([]R, error),
+	entry func(R) (K, V),
+) Factory[S, K, V] {
+	return New(func(ctx context.Context, source S, keys []K) (map[K]V, error) {
+		rows, err := query(source, ctx, keys)
+		if err != nil {
+			return nil, err
+		}
+		values := make(map[K]V, len(rows))
+		for _, row := range rows {
+			key, value := entry(row)
+			values[key] = value
+		}
+		return values, nil
+	})
+}
+
 // New declares a batch loader. Each declaration gets its own cache, even if
 // two declarations use the same fetch function.
 func New[S comparable, K comparable, V any](

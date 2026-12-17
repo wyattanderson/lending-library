@@ -107,12 +107,27 @@ query text for Vite and GraphiQL while keeping the bundled UI working.
 When starting the binary directly, you can also select development mode
 with `production: false` in YAML or `LENDING_LIBRARY_PRODUCTION=false`.
 
-In development, open [GraphiQL](http://127.0.0.1:8080/playground) and run
-`{ categories { id name } }`. A fresh database returns an empty list. To refetch
-a category, pass its ID to `node` and select `... on Category { name }`.
-Missing categories and other node kinds currently return `null`. The remaining
-root fields are still disconnected. `GET /healthz` returns HTTP 200 without
-calling a resolver.
+In development, open [GraphiQL](http://127.0.0.1:8080/playground) to try the
+member directory. A fresh database returns empty lists.
+
+```graphql
+query Directory($search: String, $after: String) {
+  loanLimit
+  members(search: $search, first: 10, after: $after) {
+    edges { node { id name status activeLoanCount } }
+    pageInfo { hasNextPage endCursor }
+    totalCount
+  }
+}
+```
+
+Search accepts part of a name or the full `mem_` ID. For the next page, pass
+`endCursor` as `after` with the same search. Active counts include overdue
+loans. The directory and borrower picker omit `totalCount` to skip the count
+query. Use `member(id: ...)` to refetch a member or `node(id: ...)` to refetch
+a member or category. Categories are also available via `categories { id name }`.
+Member loan connections and the remaining root fields are still disconnected.
+`GET /healthz` returns HTTP 200 without calling a resolver.
 
 Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to
 `serve --config`, set `LENDING_LIBRARY_HTTP__LISTEN`, or pass `serve --listen`.
@@ -136,12 +151,18 @@ doesn't require a registry. Use `identity.As[identity.EquipmentKind](id)`
 to check the prefix and recover a typed ID, or pass a typed loader to
 `graph.LoadByNodeID(ctx, id, loader.Load)` to infer the kind.
 
-Keep each model's converter, batch query adapter and resolvers together, as in
-[category.go](internal/graph/category.go). Declare a loader with
-[`loader.New`](internal/loader/loader.go)
-and register its Relay refetch path with `provideNode` in the
+Keep each model's converter, batch query and resolvers together, as in
+[category.go](internal/graph/category.go). For queries returning at most one
+row per key, pass the sqlc method and a row-to-key/value function to
+[`loader.NewIndexed`](internal/loader/loader.go). Use `loader.New` for custom
+grouping. Register a node's Relay refetch path with `provideNode` in the
 [GraphQL module](internal/graph/module.go). Fx builds the prefix index at
 startup. Each operation creates only the loaders it uses.
+
+Forward connections use [opaque cursors](internal/pagination/cursor.go) that
+store a typed node ID and the sort key. SQL defines the comparison and order.
+The [connection helpers](internal/graph/connection.go) request one extra row
+and build edges and page boundaries from the visible rows.
 
 Nodes without a matching row keep an `identity.NodeID` field. For a
 singleton, use the zero ULID in its own namespace, for example

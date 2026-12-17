@@ -16,25 +16,12 @@ func categoryFromRow(row store.Category) *model.Category {
 	}
 }
 
-var categoryByID = loader.New(fetchCategories)
-
-// TODO: Once more models have batch queries, compare their row conversion
-// and indexing loops before extracting a shared helper.
-func fetchCategories(
-	ctx context.Context,
-	db *store.Queries,
-	ids []identity.CategoryID,
-) (map[identity.CategoryID]*model.Category, error) {
-	rows, err := db.CategoriesByIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	result := make(map[identity.CategoryID]*model.Category, len(rows))
-	for _, row := range rows {
-		result[row.ID] = categoryFromRow(row)
-	}
-	return result, nil
-}
+var categoryByID = loader.NewIndexed(
+	(*store.Queries).CategoriesByIDs,
+	func(row store.Category) (identity.CategoryID, *model.Category) {
+		return row.ID, categoryFromRow(row)
+	},
+)
 
 func (r queryResolver) Categories(ctx context.Context) ([]*model.Category, error) {
 	rows, err := r.db.ListCategories(ctx)

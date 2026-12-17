@@ -20,6 +20,13 @@ import (
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
+type nodeRoot struct {
+	ResolverRoot
+	query QueryResolver
+}
+
+func (r nodeRoot) Query() QueryResolver { return r.query }
+
 type nodeQuery struct {
 	QueryResolver
 	nodes map[identity.NodeID]model.Node
@@ -97,7 +104,7 @@ func TestGeneratedNodeIDs(t *testing.T) {
 	query := nodeQuery{nodes: map[identity.NodeID]model.Node{
 		loan.GetID(): loan, overview.GetID(): overview,
 	}}
-	server := handler.New(NewExecutableSchema(Config{Resolvers: resolverRoot{query: query}}))
+	server := handler.New(NewExecutableSchema(Config{Resolvers: nodeRoot{query: query}}))
 	server.AddTransport(transport.POST{})
 	const body = `{
 		"query":"query Nodes($a: ID!, $b: ID!) { a: node(id: $a) { __typename id } b: node(id: $b) { __typename id } }",

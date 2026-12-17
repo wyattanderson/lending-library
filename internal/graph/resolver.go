@@ -15,15 +15,13 @@ import (
 
 type resolverRoot struct {
 	ResolverRoot
-	query QueryResolver
-}
-
-func (r resolverRoot) Query() QueryResolver { return r.query }
-
-type queryResolver struct {
 	db    *store.Queries
 	nodes map[string]nodeLookup
 }
+
+func (r *resolverRoot) Query() QueryResolver { return queryResolver{r} }
+
+type queryResolver struct{ *resolverRoot }
 
 type resolverParams struct {
 	fx.In
@@ -39,7 +37,7 @@ func newResolvers(p resolverParams) (ResolverRoot, error) {
 		}
 		nodes[n.prefix] = n
 	}
-	return resolverRoot{query: queryResolver{db: p.DB, nodes: nodes}}, nil
+	return &resolverRoot{db: p.DB, nodes: nodes}, nil
 }
 
 func (r queryResolver) Node(ctx context.Context, id identity.NodeID) (model.Node, error) {
