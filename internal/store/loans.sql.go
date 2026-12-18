@@ -357,9 +357,11 @@ func (q *Queries) ListLoans(ctx context.Context, arg ListLoansParams) ([]Loan, e
 }
 
 const loanCountsByEquipmentIDs = `-- name: LoanCountsByEquipmentIDs :many
-SELECT equipment_id, count(*) AS total FROM loans
-WHERE equipment_id IN (/*SLICE:ids*/?)
-GROUP BY equipment_id
+SELECT e.id AS equipment_id, count(l.id) AS total
+FROM equipment e
+LEFT JOIN loans l ON l.equipment_id = e.id
+WHERE e.id IN (/*SLICE:ids*/?)
+GROUP BY e.id
 `
 
 type LoanCountsByEquipmentIDsRow struct {

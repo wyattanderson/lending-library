@@ -7,6 +7,24 @@ const tones = {
   red: "bg-[#fff0e9] text-destructive",
 };
 
+type Status = {
+  statusLabel: string;
+  status: string;
+  tone: keyof typeof tones;
+};
+
+export function StatusBadge({ statusLabel, status, tone }: Status) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${tones[tone]}`}
+    >
+      <span className="size-1.5 shrink-0 rounded-full bg-current" />
+      <span className="sr-only">{statusLabel} </span>
+      <span>{status}</span>
+    </span>
+  );
+}
+
 export function DetailHeader({
   art,
   name,
@@ -15,12 +33,9 @@ export function DetailHeader({
   tone,
   className,
   children,
-}: {
+}: Status & {
   art: string;
   name: string;
-  statusLabel: string;
-  status: string;
-  tone: keyof typeof tones;
   className?: string;
   children: ReactNode;
 }) {
@@ -30,13 +45,7 @@ export function DetailHeader({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <h1 className="wrap-anywhere">{name}</h1>
-          <span
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${tones[tone]}`}
-          >
-            <span className="size-1.5 rounded-full bg-current" />
-            <span className="sr-only">{statusLabel} </span>
-            <span>{status}</span>
-          </span>
+          <StatusBadge statusLabel={statusLabel} status={status} tone={tone} />
         </div>
         <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">
           {children}

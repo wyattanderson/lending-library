@@ -150,8 +150,32 @@ query MemberDetail($id: ID!, $after: String) {
 }
 ```
 
-The standalone equipment and loan queries, overview and mutations are still
-disconnected.
+The equipment directory combines a name or asset tag search with category
+and availability filters. Use a category ID from `categories`. Keep all three
+filters fixed when passing the end cursor to the next page.
+
+```graphql
+query EquipmentDirectory($category: ID, $after: String) {
+  equipment(search: "drill", categoryId: $category, availability: ON_LOAN,
+            first: 10, after: $after) {
+    edges {
+      node {
+        id name assetTag category { name } availability
+        currentLoan { borrower { name } dueAt isOverdue }
+      }
+    }
+    pageInfo { hasNextPage endCursor }
+    totalCount
+  }
+}
+```
+
+Use `equipmentItem(id: ...)` or `node(id: ...)` for a single item. The detail
+page defers `currentLoan` and `loanHistory` separately. History includes the
+current loan and uses the same checkout order as member history. The directory
+filters and page stay in the URL while you browse an item and its loans.
+
+The standalone loan queries, overview and mutations are still disconnected.
 `GET /healthz` returns HTTP 200 without calling a resolver.
 
 Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to
@@ -225,10 +249,14 @@ can use the same loader with different keys in one resolver. For example,
 looking up a kit's primary items A/B and backups B/C computes both sets and
 fetches B once. Only the returned relationship supplies the next group.
 
-Use `When` to express a condition or access rule on the relationship.
+The [equipment resolver](internal/graph/equipment_loans.go) uses `When` to
+skip items under maintenance. Availability and current loan share the same
+lookup, including when there is no open loan. The [equipment tests](internal/daemon/equipment_test.go)
+check that a mixed page with categories and current borrowers takes four
+statements when requesting just the equipment connection.
 
 ```go
-var currentLoan = batch.By(loansByEquipment, equipmentKey).
+var currentLoan = batch.By(currentLoanByEquipment, equipmentKey).
     When(func(_ context.Context, item *model.Equipment) (bool, error) {
         return item.Condition == model.EquipmentConditionServiceable, nil
     })
@@ -262,11 +290,11 @@ node kind before calling the resolver. In [members](internal/graph/member.go),
 Pass `store.Member.ListMembersCursor` to `forwardEdges` to produce the
 matching cursor from each visible row.
 
-For [member loans](internal/graph/member_loans.go), the loader source includes
-the page size and decoded cursor value. Members requesting the same page share
-one query. The SQL applies the limit inside each member's subquery so every
-member gets an independent lookahead row. Counts ignore pagination and the
-active count is shared with `Member.activeLoanCount`.
+For [nested loan pages](internal/graph/loan_page.go), the loader source includes
+the page size and decoded cursor value. Parents requesting the same page of
+the same relationship share one query. The SQL applies the limit inside each
+member or equipment item's subquery so each gets an independent lookahead row.
+Counts ignore pagination and the active count is shared with `Member.activeLoanCount`.
 
 Follow [ListMembers](internal/store/queries/members.sql) for new paged queries.
 The plugin recognizes `:many` queries with a nullable `after_id` cast to

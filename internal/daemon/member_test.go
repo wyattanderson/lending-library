@@ -20,19 +20,19 @@ import (
 	"github.com/wyattanderson/lending-library/ui"
 )
 
-func memberDirectory(
+func workshopQuery(
 	t *testing.T,
 	production bool,
 ) (*sql.DB, func(map[string]any, ...string) string) {
 	t.Helper()
-	db, post := memberEndpoint(t, production)
+	db, post := workshopEndpoint(t, production)
 	return db, func(body map[string]any, wantSQL ...string) string {
 		t.Helper()
 		return post("application/json", body, wantSQL...).Body.String()
 	}
 }
 
-func memberEndpoint(
+func workshopEndpoint(
 	t *testing.T,
 	production bool,
 ) (*sql.DB, func(string, map[string]any, ...string) *httptest.ResponseRecorder) {
@@ -66,6 +66,8 @@ func memberEndpoint(
 	pool, err := store.Open(database.Path, tp)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, pool.Close()) })
+	// Match daemon startup so concurrent root fields don't race to enable WAL.
+	require.NoError(t, pool.PingContext(t.Context()))
 	mux, err := newMux(config.Config{Production: production}, tp, testResolvers(t, store.New(pool)))
 	require.NoError(t, err)
 
@@ -126,7 +128,7 @@ func readDirectoryPage(t *testing.T, body string) directoryPage {
 }
 
 func TestMemberPagination(t *testing.T) {
-	db, run := memberDirectory(t, false)
+	db, run := workshopQuery(t, false)
 	const document = `query Page($after: String) {
 		members(first: 1, search: "LeE", after: $after) {
 			totalCount
@@ -181,7 +183,7 @@ func TestMemberPagination(t *testing.T) {
 }
 
 func TestMemberSelections(t *testing.T) {
-	_, run := memberDirectory(t, false)
+	_, run := workshopQuery(t, false)
 	require.JSONEq(
 		t,
 		`{"data":{"members":{"totalCount":1,"edges":[{"node":{"status":"SUSPENDED"}}]}}}`,
@@ -235,7 +237,7 @@ func addDirectoryPage(t *testing.T, db *sql.DB) {
 }
 
 func TestMemberPageQueryCount(t *testing.T) {
-	db, run := memberDirectory(t, false)
+	db, run := workshopQuery(t, false)
 	addDirectoryPage(t, db)
 	got := readDirectoryPage(t, run(map[string]any{"query": `{
 		members(first:10) {
@@ -279,7 +281,7 @@ func relayRequest(t *testing.T, name string, variables map[string]string) map[st
 }
 
 func TestMemberRelayQueries(t *testing.T) {
-	db, run := memberDirectory(t, true)
+	db, run := workshopQuery(t, true)
 	addDirectoryPage(t, db)
 	request := func(name string, variables map[string]string) string {
 		t.Helper()

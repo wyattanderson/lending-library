@@ -286,11 +286,35 @@ it("loads the two member loan lists independently and retries only failed histor
   expect(requests).toEqual(["membersDetailQuery", "membersHistoryQuery"]);
 });
 
-it("renders cached equipment while current loan and history load independently", async () => {
+it("reuses the directory's current loan and the overview's overdue loan details", async () => {
   const user = userEvent.setup();
   renderApp();
   await user.click(await screen.findByRole("link", { name: "Equipment" }));
   await screen.findByRole("heading", { name: "Equipment" });
+  const item = await screen.findByRole("link", { name: "Cordless drill" });
+  const initial = deferredResponse();
+  server.use(
+    http.post("*/graphql", async ({ request }) => {
+      await initial.response;
+      return workshopResponse(request);
+    }),
+  );
+  try {
+    await user.click(item);
+    const current = within(
+      await screen.findByRole("region", { name: "Current loan" }),
+    );
+    expect(current.getByText("Marcus Chen")).toBeVisible();
+    expect(current.getByText("Overdue")).toBeVisible();
+    expect(screen.getByText("Loading loan history…")).toBeVisible();
+  } finally {
+    initial.release();
+  }
+});
+
+it("renders cached equipment while current loan and history load independently", async () => {
+  const user = userEvent.setup();
+  renderApp("/equipment");
   const item = await screen.findByRole("link", { name: "Cordless drill" });
   const current = deferredResponse();
   const history = deferredResponse();
@@ -325,12 +349,12 @@ it("renders cached equipment while current loan and history load independently",
     expect(loan.getByRole("status")).toHaveTextContent("Loading current loan…");
     expect(past.getByRole("status")).toHaveTextContent("Loading loan history…");
     initial.release();
-    history.release();
-    expect(await past.findByText("Marcus Chen")).toBeVisible();
-    expect(loan.getByRole("status")).toBeInTheDocument();
     current.release();
     expect(await loan.findByText("Marcus Chen")).toBeVisible();
     expect(loan.getByText("Overdue")).toBeVisible();
+    expect(past.getByRole("status")).toBeInTheDocument();
+    history.release();
+    expect(await past.findByText("Marcus Chen")).toBeVisible();
 
     await user.click(screen.getByRole("link", { name: "Back to equipment" }));
     await user.click(

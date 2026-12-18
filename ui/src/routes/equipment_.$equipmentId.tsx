@@ -2,6 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { graphql, useLazyLoadQuery, useRefetchableFragment } from "react-relay";
+import {
+  availability,
+  equipmentFilters,
+  type EquipmentFilters,
+} from "@/lib/equipment";
 import toolsArt from "@/art/tools.svg";
 import { DetailHeader } from "@/components/DetailHeader";
 import { LoanActions } from "@/components/LoanActions";
@@ -22,28 +27,20 @@ import { deferredQueryOptions } from "@/lib/relay";
 export const Route = createFileRoute("/equipment_/$equipmentId")({
   validateSearch: (
     search,
-  ): {
+  ): EquipmentFilters & {
     after?: string;
     equipmentAfter?: string;
-    q?: string;
   } => ({
     ...pageSearch(search),
     equipmentAfter:
       typeof search.equipmentAfter === "string"
         ? search.equipmentAfter
         : undefined,
-    q: typeof search.q === "string" ? search.q : undefined,
+    ...equipmentFilters(search),
   }),
   remountDeps: ({ params }) => params.equipmentId,
   component: EquipmentDetail,
 });
-
-const availability = {
-  AVAILABLE: { status: "Available", tone: "green" },
-  ON_LOAN: { status: "On loan", tone: "amber" },
-  UNDER_MAINTENANCE: { status: "Under maintenance", tone: "red" },
-  "%future added value": { status: "Unknown", tone: "amber" },
-} as const;
 
 const conditions = {
   SERVICEABLE: "Serviceable",
@@ -53,7 +50,7 @@ const conditions = {
 
 function EquipmentDetail() {
   const { equipmentId } = Route.useParams();
-  const { equipmentAfter, q, after } = Route.useSearch();
+  const { equipmentAfter, after, ...filters } = Route.useSearch();
   // Later cursor changes refetch only the history fragment.
   const [initialAfter] = useState(after);
   const { node } = useLazyLoadQuery<equipmentDetailQuery>(
@@ -84,7 +81,7 @@ function EquipmentDetail() {
     <>
       <Link
         to="/equipment"
-        search={{ q, after: equipmentAfter }}
+        search={{ ...filters, after: equipmentAfter }}
         className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
       >
         <ArrowLeft className="size-4" /> Back to equipment

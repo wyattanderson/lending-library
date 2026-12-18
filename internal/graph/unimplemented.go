@@ -21,44 +21,6 @@ func (queryResolver) Overview(ctx context.Context) (*model.WorkshopOverview, err
 	return nil, unimplemented(ctx)
 }
 
-func (queryResolver) Equipment(
-	ctx context.Context,
-	_ *string,
-	_ *identity.NodeID,
-	_ *model.EquipmentAvailability,
-	_ int32,
-	_ *store.ListEquipmentCursor,
-) (*model.EquipmentConnection, error) {
-	return nil, unimplemented(ctx)
-}
-
-func (queryResolver) EquipmentItem(
-	ctx context.Context,
-	_ identity.NodeID,
-) (*model.Equipment, error) {
-	return nil, unimplemented(ctx)
-}
-
-func (equipmentResolver) Availability(
-	ctx context.Context,
-	_ *model.Equipment,
-) (model.EquipmentAvailability, error) {
-	return "", unimplemented(ctx)
-}
-
-func (equipmentResolver) CurrentLoan(ctx context.Context, _ *model.Equipment) (*model.Loan, error) {
-	return nil, unimplemented(ctx)
-}
-
-func (equipmentResolver) LoanHistory(
-	ctx context.Context,
-	_ *model.Equipment,
-	_ int32,
-	_ *store.ListLoansCursor,
-) (*model.LoanConnection, error) {
-	return nil, unimplemented(ctx)
-}
-
 func (queryResolver) Loans(
 	ctx context.Context,
 	_ model.LoanFilter,

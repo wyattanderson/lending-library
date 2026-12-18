@@ -99,6 +99,45 @@ test("show empty and missing member records and keep the directory page", async 
   ).toBeVisible();
 });
 
+test("combine equipment filters and keep them through a loan detail visit", async ({
+  page,
+}) => {
+  await page.goto("/equipment?q=eq-");
+  await page.getByRole("button", { name: "Next page" }).click();
+  const category = page.getByRole("combobox", { name: "Category" });
+  const availability = page.getByRole("combobox", { name: "Availability" });
+  await category.selectOption({ label: "Power tools" });
+  await expect(page.getByRole("row")).toHaveCount(9);
+  await expect(page).not.toHaveURL(/after=/);
+  await availability.selectOption("ON_LOAN");
+  await expect(page.getByRole("row")).toHaveCount(6);
+  await expect(page.getByRole("row", { name: /Cordless drill/ })).toContainText(
+    "Marcus Chen",
+  );
+  await page.getByRole("searchbox").fill(" eq-1042 ");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await page.getByRole("link", { name: "Cordless drill" }).click();
+  await page
+    .getByRole("region", { name: "Current loan" })
+    .getByRole("link", { name: "Marcus Chen" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Loan details" }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("link", { name: "Back to equipment" }).click();
+  await page.getByRole("link", { name: "Back to equipment" }).click();
+  await expect(category).toHaveValue("category-Power tools");
+  await expect(availability).toHaveValue("ON_LOAN");
+  await expect(page.getByRole("searchbox")).toHaveValue("eq-1042");
+  await availability.selectOption("UNDER_MAINTENANCE");
+  await expect(page.getByText("No matching equipment.")).toBeVisible();
+  await page.getByRole("searchbox").clear();
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("link", { name: "Table saw" })).toBeVisible();
+});
+
 test("page through an item's history and return to the filtered equipment page", async ({
   page,
 }) => {

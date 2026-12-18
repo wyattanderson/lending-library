@@ -57,8 +57,8 @@ WHERE (CAST(?1 AS category_id_blob) IS NULL OR e.category_id = ?1)
   AND (instr(lower(e.name), lower(CAST(?2 AS TEXT))) > 0
     OR instr(lower(e.asset_tag), lower(?2)) > 0)
   AND (CAST(?3 AS TEXT) = '' OR ?3 =
-    CASE WHEN l.id IS NOT NULL THEN 'ON_LOAN'
-         WHEN e.condition = 'UNDER_MAINTENANCE' THEN 'UNDER_MAINTENANCE'
+    CASE WHEN e.condition = 'UNDER_MAINTENANCE' THEN 'UNDER_MAINTENANCE'
+         WHEN l.id IS NOT NULL THEN 'ON_LOAN'
          ELSE 'AVAILABLE' END)
 `
 
@@ -180,8 +180,8 @@ WHERE (CAST(?1 AS category_id_blob) IS NULL OR e.category_id = ?1)
   AND (instr(lower(e.name), lower(CAST(?2 AS TEXT))) > 0
     OR instr(lower(e.asset_tag), lower(?2)) > 0)
   AND (CAST(?3 AS TEXT) = '' OR ?3 =
-    CASE WHEN l.id IS NOT NULL THEN 'ON_LOAN'
-         WHEN e.condition = 'UNDER_MAINTENANCE' THEN 'UNDER_MAINTENANCE'
+    CASE WHEN e.condition = 'UNDER_MAINTENANCE' THEN 'UNDER_MAINTENANCE'
+         WHEN l.id IS NOT NULL THEN 'ON_LOAN'
          ELSE 'AVAILABLE' END)
   AND (CAST(?4 AS equipment_id_blob) IS NULL OR (e.name, e.id) > (CAST(?5 AS TEXT), ?4))
 ORDER BY e.name, e.id

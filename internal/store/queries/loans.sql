@@ -81,9 +81,11 @@ WHERE p.id IN (sqlc.slice('ids'))
 ORDER BY l.checked_out_at DESC, l.id DESC;
 
 -- name: LoanCountsByEquipmentIDs :many
-SELECT equipment_id, count(*) AS total FROM loans
-WHERE equipment_id IN (sqlc.slice('ids'))
-GROUP BY equipment_id;
+SELECT e.id AS equipment_id, count(l.id) AS total
+FROM equipment e
+LEFT JOIN loans l ON l.equipment_id = e.id
+WHERE e.id IN (sqlc.slice('ids'))
+GROUP BY e.id;
 
 -- name: HistoryByMemberIDs :many
 SELECT l.* FROM members p

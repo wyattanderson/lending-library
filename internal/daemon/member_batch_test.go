@@ -13,7 +13,7 @@ import (
 // Two nonempty connections with distinct items and categories force both
 // hops to batch across pages. One member has no loans and one has lookahead.
 func TestMemberNestedBatches(t *testing.T) {
-	db, post := memberEndpoint(t, false)
+	db, post := workshopEndpoint(t, false)
 	run := func(request map[string]any, queries ...string) string {
 		t.Helper()
 		return post("application/json", request, queries...).Body.String()
@@ -80,7 +80,7 @@ func TestMemberNestedBatches(t *testing.T) {
 			}
 		} } }
 	}`}, "ListMembers", "ActiveLoansByMemberIDs", "EquipmentByIDs", "CategoriesByIDs")
-	_, patches := readMemberPatches(t, rec)
+	_, patches := readPatches[memberDetail](t, rec)
 	paths := make([]string, len(patches))
 	for i, patch := range patches {
 		require.Equal(t, "loans", patch.Label)
@@ -126,7 +126,7 @@ func TestMemberNestedBatches(t *testing.T) {
 }
 
 func TestMemberBatchPaths(t *testing.T) {
-	_, run := memberDirectory(t, false)
+	_, run := workshopQuery(t, false)
 	// Both aliases of the first page share a fetch. The same member reached
 	// again through borrower has a different cursor and selection. The saw
 	// is a lookahead row for the first page and only visible on the second.

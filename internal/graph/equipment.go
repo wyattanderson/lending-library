@@ -2,6 +2,10 @@ package graph
 
 import (
 	"context"
+	"errors"
+	"strings"
+
+	"github.com/99designs/gqlgen/graphql"
 
 	"github.com/wyattanderson/lending-library/internal/graph/batch"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
@@ -40,4 +44,87 @@ func (r equipmentResolver) Category(
 	item *model.Equipment,
 ) (*model.Category, error) {
 	return equipmentCategory.Load(ctx, r.db, item)
+}
+
+func (r queryResolver) EquipmentItem(
+	ctx context.Context,
+	id identity.NodeID,
+) (*model.Equipment, error) {
+	item, err := LoadByNodeID(ctx, id, equipmentByID(ctx, r.db).Load)
+	if errors.Is(err, loader.ErrNotFound) {
+		return nil, nil
+	}
+	return item, err
+}
+
+func (r queryResolver) Equipment(
+	ctx context.Context,
+	search *string,
+	categoryID *identity.NodeID,
+	availability *model.EquipmentAvailability,
+	first int32,
+	after *store.ListEquipmentCursor,
+) (*model.EquipmentConnection, error) {
+	limit, err := pageLimit(first)
+	if err != nil {
+		return nil, err
+	}
+	params := store.ListEquipmentParams{PageSize: limit}
+	if search != nil {
+		params.Search = strings.TrimSpace(*search)
+	}
+	if categoryID != nil {
+		id, err := identity.As[identity.CategoryKind](*categoryID)
+		if err != nil {
+			return nil, err
+		}
+		params.CategoryID = &id
+	}
+	if availability != nil {
+		params.Availability = availability.String()
+	}
+	if after != nil {
+		params.SetAfter(*after)
+	}
+
+	conn := &model.EquipmentConnection{}
+	if graphql.FieldRequested(ctx, "totalCount") {
+		total, err := r.db.CountEquipment(ctx, store.CountEquipmentParams{
+			Search:       params.Search,
+			CategoryID:   params.CategoryID,
+			Availability: params.Availability,
+		})
+		if err != nil {
+			return nil, err
+		}
+		conn.TotalCount, err = graphql.UnmarshalInt32(total)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if !graphql.AnyFieldRequested(ctx, "edges", "pageInfo") {
+		return conn, nil
+	}
+
+	rows, err := r.db.ListEquipment(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	byID := equipmentByID(ctx, r.db)
+	build := func(row store.Equipment) *model.Equipment {
+		item := equipmentFromRow(row)
+		byID.Prime(row.ID, item)
+		return item
+	}
+	conn.Edges, conn.PageInfo, err = forwardEdges(
+		rows,
+		first,
+		after,
+		build,
+		store.Equipment.ListEquipmentCursor,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return conn, nil
 }

@@ -75,6 +75,9 @@ function workshop() {
     condition: i === 14 ? "UNDER_MAINTENANCE" : "SERVICEABLE",
     availability: i === 14 ? "UNDER_MAINTENANCE" : "AVAILABLE",
   }));
+  const categories = Array.from(
+    new Map(equipment.map(({ category }) => [category.id, category])).values(),
+  ).sort((a, b) => a.name.localeCompare(b.name));
   // Checkout age and due date, in days relative to the start of the demo.
   const loans = [1, 2, 3, 5, 7, -7, -4, -3, -2, -1].map((late, i) => {
     const returnedAt =
@@ -286,17 +289,30 @@ function workshop() {
         args,
       ),
     equipmentItem,
-    equipment: (args: { first: number; search?: string }) =>
-      connection(
+    categories,
+    equipment: (args: {
+      first: number;
+      search?: string;
+      categoryId?: string;
+      availability?: string;
+    }) => {
+      const query = args.search?.trim().toLowerCase() ?? "";
+      return connection(
         equipment
-          .filter((item) =>
-            `${item.name} ${item.assetTag}`
-              .toLowerCase()
-              .includes(args.search?.toLowerCase() ?? ""),
+          .filter(
+            (item) =>
+              (!args.categoryId || args.categoryId === item.category.id) &&
+              (!args.availability || args.availability === item.availability) &&
+              (item.name.toLowerCase().includes(query) ||
+                item.assetTag.toLowerCase().includes(query)),
           )
-          .sort((a, b) => a.name.localeCompare(b.name)),
+          .sort(
+            (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+          )
+          .map(equipmentItem),
         args,
-      ),
+      );
+    },
   };
 }
 

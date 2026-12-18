@@ -20,8 +20,8 @@ WHERE (CAST(sqlc.narg(category_id) AS category_id_blob) IS NULL OR e.category_id
   AND (instr(lower(e.name), lower(CAST(sqlc.arg(search) AS TEXT))) > 0
     OR instr(lower(e.asset_tag), lower(sqlc.arg(search))) > 0)
   AND (CAST(sqlc.arg(availability) AS TEXT) = '' OR sqlc.arg(availability) =
-    CASE WHEN l.id IS NOT NULL THEN 'ON_LOAN'
-         WHEN e.condition = 'UNDER_MAINTENANCE' THEN 'UNDER_MAINTENANCE'
+    CASE WHEN e.condition = 'UNDER_MAINTENANCE' THEN 'UNDER_MAINTENANCE'
+         WHEN l.id IS NOT NULL THEN 'ON_LOAN'
          ELSE 'AVAILABLE' END)
   AND (CAST(sqlc.narg(after_id) AS equipment_id_blob) IS NULL OR (e.name, e.id) > (CAST(sqlc.arg(after_name) AS TEXT), sqlc.narg(after_id)))
 ORDER BY e.name, e.id
@@ -34,8 +34,8 @@ WHERE (CAST(sqlc.narg(category_id) AS category_id_blob) IS NULL OR e.category_id
   AND (instr(lower(e.name), lower(CAST(sqlc.arg(search) AS TEXT))) > 0
     OR instr(lower(e.asset_tag), lower(sqlc.arg(search))) > 0)
   AND (CAST(sqlc.arg(availability) AS TEXT) = '' OR sqlc.arg(availability) =
-    CASE WHEN l.id IS NOT NULL THEN 'ON_LOAN'
-         WHEN e.condition = 'UNDER_MAINTENANCE' THEN 'UNDER_MAINTENANCE'
+    CASE WHEN e.condition = 'UNDER_MAINTENANCE' THEN 'UNDER_MAINTENANCE'
+         WHEN l.id IS NOT NULL THEN 'ON_LOAN'
          ELSE 'AVAILABLE' END);
 
 -- name: UpdateEquipment :one

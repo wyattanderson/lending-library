@@ -15,17 +15,19 @@ import (
 
 const alexID = "mem_00000000000000000000000001"
 
+type loanNode struct {
+	ID, Status, CheckedOutAt, DueAt string
+	IsOverdue                       bool
+	ReturnedAt                      *string
+	Equipment                       struct{ Name, AssetTag string }
+	Borrower                        struct{ ID, Name string }
+}
+
 type loanPage struct {
 	TotalCount int
 	Edges      []struct {
 		Cursor string
-		Node   struct {
-			ID, Status, CheckedOutAt, DueAt string
-			IsOverdue                       bool
-			ReturnedAt                      *string
-			Equipment                       struct{ Name, AssetTag string }
-			Borrower                        struct{ ID, Name string }
-		}
+		Node   loanNode
 	}
 	PageInfo struct {
 		HasNextPage, HasPreviousPage bool
@@ -52,7 +54,7 @@ func readMemberDetail(t *testing.T, body string) memberDetail {
 }
 
 func TestMemberLoanPagination(t *testing.T) {
-	db, run := memberDirectory(t, false)
+	db, run := workshopQuery(t, false)
 	const document = `query Detail($id: ID!, $after: String) {
 		node(id:$id) {
 			id
@@ -137,7 +139,7 @@ func TestMemberLoanPagination(t *testing.T) {
 }
 
 func TestMemberLoanBatches(t *testing.T) {
-	db, run := memberDirectory(t, false)
+	db, run := workshopQuery(t, false)
 	_, err := db.ExecContext(t.Context(), `
 		INSERT INTO loans (id, equipment_id, member_id, checked_out_at, due_at, returned_at)
 		VALUES (?, zeroblob(16), ?, 7, 8, 9)`, identity.LoanID{15: 4}, identity.MemberID{15: 2})
@@ -173,7 +175,7 @@ func TestMemberLoanBatches(t *testing.T) {
 }
 
 func TestMemberLoanSelections(t *testing.T) {
-	_, run := memberDirectory(t, false)
+	_, run := workshopQuery(t, false)
 	require.JSONEq(t, `{"data":{"member":{
 		"activeLoans":{"pageInfo":{"hasNextPage":false}},
 		"loanHistory":{"edges":[{"node":{"equipment":{"name":"Drill"},"borrower":{"name":"Alex: Lee"}}}]}
@@ -194,7 +196,7 @@ func TestMemberLoanSelections(t *testing.T) {
 }
 
 func TestMemberLoanPartialErrors(t *testing.T) {
-	_, run := memberDirectory(t, false)
+	_, run := workshopQuery(t, false)
 	for bad, path := range map[string][]string{
 		`after:"broken"`: {"member", "loanHistory", "after"},
 		"first:-1":       {"member", "loanHistory"},
@@ -219,14 +221,14 @@ func TestMemberLoanPartialErrors(t *testing.T) {
 	}
 }
 
-type memberPatch struct {
+type deferredPatch[T any] struct {
 	Label  string
 	Path   json.RawMessage
-	Data   memberDetail
+	Data   T
 	Errors []json.RawMessage
 }
 
-func readMemberPatches(t *testing.T, rec *httptest.ResponseRecorder) (string, []memberPatch) {
+func readPatches[T any](t *testing.T, rec *httptest.ResponseRecorder) (string, []deferredPatch[T]) {
 	t.Helper()
 	media, params, err := mime.ParseMediaType(rec.Header().Get("Content-Type"))
 	require.NoError(t, err)
@@ -236,13 +238,13 @@ func readMemberPatches(t *testing.T, rec *httptest.ResponseRecorder) (string, []
 	require.NoError(t, err)
 	payload, err := io.ReadAll(initial)
 	require.NoError(t, err)
-	var patches []memberPatch
+	var patches []deferredPatch[T]
 	for more := true; more; {
 		part, err := parts.NextPart()
 		require.NoError(t, err)
 		var data struct {
 			HasNext     bool
-			Incremental []memberPatch
+			Incremental []deferredPatch[T]
 		}
 		require.NoError(t, json.NewDecoder(part).Decode(&data))
 		for _, patch := range data.Incremental {
@@ -255,7 +257,7 @@ func readMemberPatches(t *testing.T, rec *httptest.ResponseRecorder) (string, []
 }
 
 func TestMemberDetailRelay(t *testing.T) {
-	db, post := memberEndpoint(t, true)
+	db, post := workshopEndpoint(t, true)
 	// One more checkout than the history fragment's page size, with a tie
 	// at the page boundary.
 	for i := byte(4); i <= 11; i++ {
@@ -269,7 +271,7 @@ func TestMemberDetailRelay(t *testing.T) {
 		relayRequest(t, "membersDetailQuery", vars),
 		"MembersByIDs", "ActiveLoanCountsByMemberIDs", "ActiveLoansByMemberIDs",
 		"LoanCountsByMemberIDs", "HistoryByMemberIDs", "EquipmentByIDs")
-	payload, patches := readMemberPatches(t, rec)
+	payload, patches := readPatches[memberDetail](t, rec)
 	require.JSONEq(t, `{"data":{"node":{"__typename":"Member","id":"mem_00000000000000000000000001",
 		"name":"Alex: Lee","status":"ACTIVE","activeLoanCount":2,
 		"activeLoans":null,"loanHistory":null}},"hasNext":true}`, payload)

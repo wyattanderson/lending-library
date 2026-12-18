@@ -7,18 +7,18 @@ import tools from "@/art/tools.svg";
 import { DetailHeader } from "@/components/DetailHeader";
 import { LoanActions } from "@/components/LoanActions";
 import { pageSearch } from "@/components/Pagination";
+import { equipmentFilters, type EquipmentFilters } from "@/lib/equipment";
 import { loanDate, loanFilters, type LoanFilter } from "@/lib/loans";
 import type { loansDetailQuery } from "./__generated__/loansDetailQuery.graphql";
 
 const sources = ["overview", "member", "equipment"] as const;
 
-type LoanSearch = {
+type LoanSearch = EquipmentFilters & {
   from?: (typeof sources)[number];
   after?: string;
   filter?: LoanFilter;
   membersAfter?: string;
   equipmentAfter?: string;
-  q?: string;
 };
 
 export const Route = createFileRoute("/loans_/$loanId")({
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/loans_/$loanId")({
       typeof search.equipmentAfter === "string"
         ? search.equipmentAfter
         : undefined,
-    q: typeof search.q === "string" ? search.q : undefined,
+    ...equipmentFilters(search),
   }),
   component: LoanDetail,
 });
@@ -55,7 +55,7 @@ function LoanDetail() {
     filter,
     membersAfter,
     equipmentAfter,
-    q,
+    ...filters
   } = Route.useSearch();
   const { node } = useLazyLoadQuery<loansDetailQuery>(
     graphql`
@@ -108,7 +108,7 @@ function LoanDetail() {
     equipment: {
       to: "/equipment/$equipmentId",
       params: { equipmentId: loan.equipment.id },
-      search: from === "equipment" ? { after, equipmentAfter, q } : {},
+      search: from === "equipment" ? { after, equipmentAfter, ...filters } : {},
     },
   } as const;
   const records = [
