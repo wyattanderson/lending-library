@@ -34,12 +34,18 @@ run = "EDITOR=./internal/store/format-migration.sh atlas migrate diff --env loca
 description = "Create or migrate the local SQLite database"
 run = "atlas migrate apply --env local"
 
+[tasks."build:sqlc-cursors"]
+description = "Build the sqlc cursor plugin"
+run = "go build -o bin/sqlc-cursors ./internal/store/cursorgen"
+
 [tasks."generate:sql"]
 description = "Regenerate the Go queries from the Atlas migrations and SQL"
+depends = ["build:sqlc-cursors"]
 run = "sqlc generate"
 
 [tasks."db:check"]
 description = "Validate migration history, schema parity, and generated queries"
+depends = ["build:sqlc-cursors"]
 run = '''
 set -eu
 atlas migrate validate --env local

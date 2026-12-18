@@ -12,11 +12,8 @@ import (
 	"github.com/wyattanderson/lending-library/internal/identity"
 	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/loader"
-	"github.com/wyattanderson/lending-library/internal/pagination"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
-
-type memberCursor = pagination.Cursor[identity.MemberKind, string]
 
 type memberResolver struct{ *resolverRoot }
 
@@ -80,11 +77,9 @@ func (r queryResolver) Members(
 		params.MemberID = parseMemberID(params.Search)
 	}
 	if after != nil {
-		var cursor memberCursor
-		if err := cursor.Decode(*after); err != nil {
+		if err := params.SetAfter(*after); err != nil {
 			return nil, errors.New("invalid member cursor")
 		}
-		params.AfterName, params.AfterID = cursor.Key, &cursor.ID
 	}
 
 	conn := &model.MemberConnection{}
@@ -110,12 +105,18 @@ func (r queryResolver) Members(
 		return nil, err
 	}
 	byID := memberByID(ctx, r.db)
-	build := func(row store.Member) (*model.Member, memberCursor) {
+	build := func(row store.Member) *model.Member {
 		member := memberFromRow(row)
 		byID.Prime(row.ID, member)
-		return member, pagination.NewCursor(row.ID, row.Name)
+		return member
 	}
-	conn.Edges, conn.PageInfo, err = forwardEdges(rows, first, after, build)
+	conn.Edges, conn.PageInfo, err = forwardEdges(
+		rows,
+		first,
+		after,
+		build,
+		store.Member.ListMembersCursor,
+	)
 	if err != nil {
 		return nil, err
 	}

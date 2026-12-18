@@ -159,11 +159,22 @@ grouping. Register a node's Relay refetch path with `provideNode` in the
 [GraphQL module](internal/graph/module.go). Fx builds the prefix index at
 startup. Each operation creates only the loaders it uses.
 
-For forward connections, match the [cursor](internal/pagination/cursor.go)
-to the SQL sort order. For example, [members](internal/graph/member.go) use
-`pagination.NewCursor(row.ID, row.Name)` for `ORDER BY name, id`. Decode
-`after` into `pagination.Cursor[identity.MemberKind, string]` to check the
-node kind and recover both query parameters without fetching the boundary row.
+For forward connections, `mise run generate:sql` builds the
+[cursor plugin](internal/store/cursorgen) and runs it alongside sqlc's Go
+generator. In [members](internal/graph/member.go), `params.SetAfter(*after)`
+checks the node kind and restores the SQL parameters. Pass
+`store.Member.ListMembersCursor` to `forwardEdges` to produce the matching
+[cursor](internal/pagination/cursor.go) from each visible row.
+
+Follow [ListMembers](internal/store/queries/members.sql) for new paged queries.
+The plugin recognizes `:many` queries with a nullable `after_id` cast to
+`<model>_id_blob`. Return the model row and guard the tuple comparison with
+`after_id IS NULL`. Use non-null text or integer columns followed by the
+unique `id`, with `>` for ascending order or `<` for descending order.
+Each key binds to a distinct `after_*` parameter. The plugin follows the
+bindings, so `checked_out_at` can bind to `after_time`. The `SELECT` with
+`LIMIT sqlc.arg(page_size)` and the outer result must use the same ordering.
+`mise run db:check` rebuilds the plugin and checks the generated adapters.
 
 The generator aliases standard Relay edges such as `MemberEdge` to
 `model.Edge[Member]`. The [connection helpers](internal/graph/connection.go)

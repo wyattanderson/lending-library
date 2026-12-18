@@ -1,8 +1,15 @@
 version: "2"
+plugins:
+  - name: cursors
+    process:
+      cmd: ./bin/sqlc-cursors
 sql:
   - engine: sqlite
     schema: internal/store/migrations
     queries: internal/store/queries
+    codegen:
+      - plugin: cursors
+        out: internal/store
     gen:
       go:
         package: store
