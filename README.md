@@ -199,7 +199,33 @@ Use `loan(id: ...)` or `node(id: ...)` for a single loan. The directory batches
 equipment and borrowers separately. Request `totalCount` to count all matches
 before pagination. The count, page and `isOverdue` use the operation start time.
 
-The overview and mutations are still disconnected in the Go service.
+The workshop overview shows all seven counts, the five newest checkouts that
+are overdue, and the five most recent events. The count and overdue preview
+use the same cutoff as the loan directory. The preview uses the normal
+`loans(filter: OVERDUE)` connection, so its size doesn't limit the count.
+
+```graphql
+query Workshop {
+  overview {
+    id equipmentCount availableEquipmentCount equipmentUnderMaintenanceCount
+    memberCount loanCount activeLoanCount overdueLoanCount
+    recentActivity(limit: 5) {
+      id kind occurredAt dueAt
+      loan { id dueAt equipment { name } borrower { name } }
+    }
+  }
+  loans(filter: OVERDUE, first: 5) {
+    edges { node { id equipment { name } borrower { name } dueAt } }
+  }
+}
+```
+
+Events sort by descending occurrence time, then descending ID. An event's
+`dueAt` preserves the due date recorded at the time. Its `loan` reflects
+later extensions and returns. Refetch either an event or the singleton
+overview with `node(id: ...)`. An activity-only query skips the count query.
+
+Mutations are still disconnected in the Go service.
 `GET /healthz` returns HTTP 200 without calling a resolver.
 
 Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to
@@ -233,7 +259,7 @@ Relay refetch path with `provideNode` in the
 [GraphQL module](internal/graph/module.go). Fx builds the prefix index at
 startup. Each operation creates only the loaders it uses.
 
-### Batching through Relay connections
+### Batching through lists and Relay connections
 
 The [gqlgen adapter](internal/graph/batch/gqlgen.go) groups the visible
 parents of a selected field. For example, [Loan.equipment](internal/graph/loan.go)
@@ -250,7 +276,9 @@ func (r loanResolver) Equipment(ctx context.Context, loan *model.Loan) (*model.E
 ```
 
 The first invocation reads the sibling nodes from gqlgen's field context
-and loads the group's keys together. Each resolver receives its own value
+and loads the group's keys together. This works for a plain list such as
+[`recentActivity`](internal/graph/activity.go) and for the visible nodes of
+a Relay connection. Each resolver receives its own value
 or error. A standalone object forms a group of one. Use `batch.Value` for
 scalars and `batch.Connection` for nested connections. Each page keeps its own
 cursors and lookahead. Its visible nodes join the other pages' visible nodes

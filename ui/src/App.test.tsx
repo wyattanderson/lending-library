@@ -73,15 +73,47 @@ it("opens an overdue loan from the overview using the cached Relay data", async 
   expect(requests).not.toHaveBeenCalled();
 });
 
-it("links recent activity to the current loan record", async () => {
+it("links the workshop counts to the matching directories", async () => {
+  renderApp();
+  await screen.findByRole("heading", { name: "Workshop overview" });
+  for (const [name, href] of [
+    ["Equipment 19", "/equipment"],
+    ["Active loans 8", "/loans?filter=ACTIVE"],
+    ["Overdue 5", "/loans?filter=OVERDUE"],
+    ["Members 12", "/members"],
+    ["10 available", "/equipment?availability=AVAILABLE"],
+    ["1 under maintenance", "/equipment?availability=UNDER_MAINTENANCE"],
+    ["31 total loans", "/loans"],
+  ]) {
+    expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+  }
+});
+
+it("opens the current loan from recent activity using the cached Relay data", async () => {
   const user = userEvent.setup();
   renderApp();
+  const activity = within(
+    await screen.findByRole("region", { name: "Recent activity" }),
+  );
+  expect(activity.getAllByRole("listitem")).toHaveLength(5);
+  expect(
+    activity.getByRole("link", {
+      name: /extended the loan for Angle grinder until/,
+    }),
+  ).toBeVisible();
+  const requests = vi.fn();
+  server.use(
+    http.post("*/graphql", () => {
+      requests();
+    }),
+  );
   await user.click(
-    await screen.findByRole("link", { name: /Sarah Kim checked out Jigsaw/ }),
+    activity.getByRole("link", { name: /Sarah Kim checked out Jigsaw/ }),
   );
   expect(await screen.findByText("Loan ID · loan-5")).toBeVisible();
   expect(screen.getByText("Active")).toBeVisible();
   expect(screen.getByText("Not returned")).toBeVisible();
+  expect(requests).not.toHaveBeenCalled();
 });
 
 it("loads a returned loan directly with all three timestamps", async () => {

@@ -130,12 +130,16 @@ function workshop() {
     [8, "CHECKED_OUT", 135],
     [9, "RETURNED", 210],
   ] as const;
-  const activity = events.map(([i, kind, minutes]) => ({
-    id: `event-${i}`,
-    kind,
-    occurredAt: minutesAgo(minutes),
-    loan: loans.find((loan) => loan.id === `loan-${i}`),
-  }));
+  const activity = events.map(([i, kind, minutes]) => {
+    const loan = loans.find((loan) => loan.id === `loan-${i}`)!;
+    return {
+      id: `event-${i}`,
+      kind,
+      occurredAt: minutesAgo(minutes),
+      dueAt: loan.dueAt,
+      loan,
+    };
+  });
   const member = ({ id }: { id: string }) => {
     const member = members.find((item) => item.id === id);
     if (!member) return null;
@@ -171,6 +175,7 @@ function workshop() {
       id: `activity-${activity.length}`,
       kind,
       occurredAt: new Date().toISOString(),
+      dueAt: loan.dueAt,
       loan,
     });
     return { __typename: "LoanChange", loan: loanRecord(loan) };
@@ -261,6 +266,12 @@ function workshop() {
     overview: {
       id: "workshop",
       equipmentCount: equipment.length,
+      availableEquipmentCount: () =>
+        equipment.filter((item) => item.availability === "AVAILABLE").length,
+      equipmentUnderMaintenanceCount: () =>
+        equipment.filter((item) => item.availability === "UNDER_MAINTENANCE")
+          .length,
+      loanCount: () => loans.length,
       activeLoanCount: () => loans.filter((loan) => !loan.returnedAt).length,
       overdueLoanCount: () => loans.filter((loan) => loan.isOverdue).length,
       memberCount: members.length,

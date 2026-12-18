@@ -14,7 +14,6 @@ import (
 )
 
 type resolverRoot struct {
-	ResolverRoot
 	db    *store.Queries
 	nodes map[string]nodeLookup
 }

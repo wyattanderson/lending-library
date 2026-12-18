@@ -80,15 +80,27 @@ func published[P any](s *scope, key childKey) *group[P] {
 	return g
 }
 
-// A direct object resolver can publish its whole result group. On a Relay
-// connection the path is connection -> edges -> index -> node -> field.
-// Only cross this exact boundary, never an arbitrary ancestor of the same type.
+// A direct object resolver can publish its whole result group. Otherwise
+// match only list -> index -> field or edges -> index -> node -> field,
+// never an arbitrary ancestor of the same type.
 func siblings[P any](s *scope, field *graphql.FieldContext, parent *P) *group[P] {
 	node := field.Parent
 	if g := published[P](s, childKey{node, parent}); g != nil {
 		return g
 	}
-	if node == nil || node.Parent == nil || node.Parent.Index == nil {
+	if node == nil || node.Parent == nil {
+		return &group[P]{parents: []*P{parent}}
+	}
+	type listKey struct{ list *graphql.FieldContext }
+	if node.Index != nil {
+		list := node.Parent
+		if nodes, ok := list.Result.([]*P); ok && nodes[*node.Index] == parent {
+			return once(&s.groups, listKey{list}, func() *group[P] {
+				return &group[P]{parents: nodes}
+			})
+		}
+	}
+	if node.Parent.Index == nil {
 		return &group[P]{parents: []*P{parent}}
 	}
 	list := node.Parent.Parent
@@ -102,7 +114,6 @@ func siblings[P any](s *scope, field *graphql.FieldContext, parent *P) *group[P]
 	if g := published[P](s, childKey{list.Parent, edges[0]}); g != nil {
 		return g
 	}
-	type listKey struct{ list *graphql.FieldContext }
 	return once(&s.groups, listKey{list}, func() *group[P] {
 		nodes := make([]*P, len(edges))
 		for i, edge := range edges {

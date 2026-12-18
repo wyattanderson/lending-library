@@ -16,10 +16,6 @@ func unimplemented(ctx context.Context) error {
 	return fmt.Errorf("%s.%s is not implemented", field.Object, field.Field.Name)
 }
 
-func (queryResolver) Overview(ctx context.Context) (*model.WorkshopOverview, error) {
-	return nil, unimplemented(ctx)
-}
-
 type mutationResolver struct{}
 
 func (resolverRoot) Mutation() MutationResolver { return mutationResolver{} }

@@ -265,8 +265,9 @@ func relayRequest(t *testing.T, name string, variables map[string]string) map[st
 	if documents == nil {
 		t.Skip("run mise run ui:build to embed the Relay documents")
 	}
+	prefix := "query " + name
 	for hash, document := range documents {
-		if strings.HasPrefix(document, "query "+name+"(") {
+		if strings.HasPrefix(document, prefix+"(") || strings.HasPrefix(document, prefix+" {") {
 			return map[string]any{
 				"operationName": name,
 				"variables":     variables,

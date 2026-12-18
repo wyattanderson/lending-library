@@ -338,6 +338,13 @@ test("return an overdue item from loan details and refresh the overview", async 
   await page.getByRole("link", { name: "Back to overview" }).click();
   await expect(page.getByRole("link", { name: "Overdue 4" })).toBeVisible();
   await expect(
+    page.getByRole("link", { name: "Active loans 7" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "11 available" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "31 total loans" }),
+  ).toBeVisible();
+  await expect(
     page.getByRole("link", { name: /Marcus Chen returned Cordless drill/ }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Equipment", exact: true }).click();
