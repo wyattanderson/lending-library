@@ -180,7 +180,11 @@ function workshop() {
     });
     return { __typename: "LoanChange", loan: loanRecord(loan) };
   }
-  const missing = { __typename: "NotFoundError", message: "Record not found." };
+  const missing = (requestedId: string) => ({
+    __typename: "NotFoundError",
+    message: "Record not found.",
+    requestedId,
+  });
   return {
     loanLimit,
     checkOutEquipment: ({
@@ -190,7 +194,8 @@ function workshop() {
     }) => {
       const item = equipment.find((item) => item.id === input.equipmentId);
       const borrower = members.find((member) => member.id === input.memberId);
-      if (!item || !borrower) return missing;
+      if (!item) return missing(input.equipmentId);
+      if (!borrower) return missing(input.memberId);
       if (item.availability !== "AVAILABLE")
         return item.availability === "ON_LOAN"
           ? {
@@ -207,11 +212,14 @@ function workshop() {
         return {
           __typename: "MemberSuspendedError",
           message: "Member suspended.",
+          member: borrower,
         };
       if (borrower.activeLoanCount >= loanLimit)
         return {
           __typename: "LoanLimitReachedError",
           message: "Loan limit reached.",
+          member: borrower,
+          limit: loanLimit,
         };
       if (Date.parse(input.dueAt) <= Date.now())
         return {
@@ -242,7 +250,7 @@ function workshop() {
       condition?: string;
     }) => {
       const loan = loans.find((entry) => entry.id === loanId);
-      if (!loan) return missing;
+      if (!loan) return missing(loanId);
       if (loan.returnedAt)
         return {
           __typename: "LoanAlreadyReturnedError",

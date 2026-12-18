@@ -225,7 +225,50 @@ Events sort by descending occurrence time, then descending ID. An event's
 later extensions and returns. Refetch either an event or the singleton
 overview with `node(id: ...)`. An activity-only query skips the count query.
 
-Mutations are still disconnected in the Go service.
+Checkout requires a serviceable item with no current loan, an active member
+with fewer than five open loans (including overdue loans), and a future due
+time. SQLite takes the write lock before checking these rules. Each successful
+checkout or return commits the loan, any condition change and one activity
+event together.
+
+```graphql
+mutation Checkout($input: CheckOutEquipmentInput!) {
+  checkOutEquipment(input: $input) {
+    __typename
+    ... on LoanChange {
+      loan { id dueAt borrower { name activeLoanCount } }
+      activity { kind occurredAt dueAt }
+      overview { activeLoanCount availableEquipmentCount }
+    }
+    ... on UserError { message }
+    ... on EquipmentOnLoanError { equipment { currentLoan { borrower { name } } } }
+    ... on LoanLimitReachedError { limit }
+  }
+}
+
+mutation Return($loanId: ID!, $condition: EquipmentCondition) {
+  returnLoan(loanId: $loanId, condition: $condition) {
+    __typename
+    ... on LoanChange { loan { id returnedAt equipment { condition } } }
+    ... on UserError { message }
+    ... on LoanAlreadyReturnedError { loan { id returnedAt } }
+  }
+}
+```
+
+Pass `equipmentId`, `memberId` and an RFC 3339 `dueAt` in the checkout input.
+Omit the return condition to preserve it, or pass `UNDER_MAINTENANCE` to
+keep the item out of circulation. A repeated return leaves the first return
+and the item's condition intact.
+
+Expected rejections implement `UserError` and record no activity. Unexpected
+failures use GraphQL field errors. Relay merges the returned records into
+the open page and refreshes cached filters, histories and overview data on
+the next visit.
+
+The Go service still leaves `extendLoan`, `updateEquipment` and
+`setMemberStatus` unimplemented.
+
 `GET /healthz` returns HTTP 200 without calling a resolver.
 
 Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to

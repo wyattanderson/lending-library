@@ -16,25 +16,6 @@ func unimplemented(ctx context.Context) error {
 	return fmt.Errorf("%s.%s is not implemented", field.Object, field.Field.Name)
 }
 
-type mutationResolver struct{}
-
-func (resolverRoot) Mutation() MutationResolver { return mutationResolver{} }
-
-func (mutationResolver) CheckOutEquipment(
-	ctx context.Context,
-	_ model.CheckOutEquipmentInput,
-) (model.CheckOutEquipmentResult, error) {
-	return nil, unimplemented(ctx)
-}
-
-func (mutationResolver) ReturnLoan(
-	ctx context.Context,
-	_ identity.NodeID,
-	_ *model.EquipmentCondition,
-) (model.ReturnLoanResult, error) {
-	return nil, unimplemented(ctx)
-}
-
 func (mutationResolver) ExtendLoan(
 	ctx context.Context,
 	_ model.ExtendLoanInput,

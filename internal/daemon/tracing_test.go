@@ -56,7 +56,7 @@ func TestGraphQLTrace(t *testing.T) {
 	defer func() { require.NoError(t, tp.Shutdown(t.Context())) }()
 	database, _ := workshop(t)
 	lc := fxtest.NewLifecycle(t)
-	db, err := newQueries(lc, config.Config{Database: database}, tp)
+	db, err := newDatabase(lc, config.Config{Database: database}, tp)
 	require.NoError(t, err)
 	lc.RequireStart()
 	defer lc.RequireStop()

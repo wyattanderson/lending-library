@@ -493,7 +493,7 @@ func (q *Queries) LoansByIDs(ctx context.Context, ids []identity.LoanID) ([]Loan
 }
 
 const checkoutState = `-- name: checkoutState :one
-SELECT e.condition, m.status,
+SELECT e.id, e.asset_tag, e.name, e.category_id, e.condition, m.id, m.name, m.status,
   (SELECT count(*) FROM loans l WHERE l.equipment_id = e.id AND l.returned_at IS NULL) AS on_loan,
   (SELECT count(*) FROM loans l WHERE l.member_id = m.id AND l.returned_at IS NULL) AS active_count
 FROM equipment e CROSS JOIN members m
@@ -506,8 +506,8 @@ type checkoutStateParams struct {
 }
 
 type checkoutStateRow struct {
-	Condition   string
-	Status      string
+	Equipment   Equipment
+	Member      Member
 	OnLoan      int64
 	ActiveCount int64
 }
@@ -516,8 +516,14 @@ func (q *Queries) checkoutState(ctx context.Context, arg checkoutStateParams) (c
 	row := q.db.QueryRowContext(ctx, checkoutState, arg.EquipmentID, arg.MemberID)
 	var i checkoutStateRow
 	err := row.Scan(
-		&i.Condition,
-		&i.Status,
+		&i.Equipment.ID,
+		&i.Equipment.AssetTag,
+		&i.Equipment.Name,
+		&i.Equipment.CategoryID,
+		&i.Equipment.Condition,
+		&i.Member.ID,
+		&i.Member.Name,
+		&i.Member.Status,
 		&i.OnLoan,
 		&i.ActiveCount,
 	)

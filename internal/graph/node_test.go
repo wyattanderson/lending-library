@@ -73,7 +73,13 @@ func TestInjectedNodeLoader(t *testing.T) {
 	byID := loader.New(fetch)
 	db := &store.Queries{}
 	var root ResolverRoot
-	fxtest.New(t, fx.Provide(newResolvers), fx.Supply(db), provideNode(byID), fx.Populate(&root))
+	fxtest.New(
+		t,
+		fx.Provide(newResolvers),
+		fx.Supply(db, &store.LoanWriter{}),
+		provideNode(byID),
+		fx.Populate(&root),
+	)
 
 	ctx := loader.WithScope(t.Context())
 	node, err := root.Query().Node(ctx, id.NodeID())

@@ -352,6 +352,60 @@ test("return an overdue item from loan details and refresh the overview", async 
   await expect(page.getByRole("button", { name: "New loan" })).toBeVisible();
 });
 
+test("refresh cached filters and member history after checkout and return", async ({
+  page,
+}) => {
+  const link = (name: string) => page.getByRole("link", { name, exact: true });
+  const active = page.getByRole("region", { name: "Active loans" });
+  const history = page.getByRole("region", { name: "Borrowing history" });
+  await page.goto("/loans?filter=ACTIVE");
+  await expect(page.getByRole("table")).toBeVisible();
+  await link("Members").click();
+  await link("Lucas Martin").click();
+  await expect(active.getByText("No active loans.")).toBeVisible();
+  await link("Equipment").click();
+  await page
+    .getByRole("combobox", { name: "Availability" })
+    .selectOption("AVAILABLE");
+  await link("Bench vise").click();
+  await page.getByRole("button", { name: "New loan" }).click();
+  await page.getByRole("combobox", { name: "Member" }).fill("Lucas");
+  await page.getByRole("option", { name: /Lucas Martin/ }).click();
+  await page.getByRole("button", { name: "Open loan" }).click();
+  await expect(page.getByRole("button", { name: "Return item" })).toBeVisible();
+  await link("Back to equipment").click();
+  await expect(page).toHaveURL(/availability=AVAILABLE/);
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(link("Bench vise")).toHaveCount(0);
+
+  await link("Members").click();
+  await link("Lucas Martin").click();
+  await expect(active.getByText("Bench vise")).toBeVisible();
+  await expect(history.getByText("On loan")).toBeVisible();
+  await link("Loans").click();
+  await link("active").click();
+  await expect(page).toHaveURL(/filter=ACTIVE/);
+  await link("Bench vise").click();
+  await page.getByRole("button", { name: "Return item" }).click();
+  await page.getByRole("button", { name: "Confirm return" }).click();
+  await expect(page.getByText("Returned", { exact: true })).toBeVisible();
+  await link("Back to loans").click();
+  await expect(page).toHaveURL(/filter=ACTIVE/);
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(link("Bench vise")).toHaveCount(0);
+  await link("returned").click();
+  await expect(
+    page
+      .getByRole("row")
+      .filter({ has: link("Bench vise"), hasText: "Lucas Martin" }),
+  ).toBeVisible();
+  await link("Members").click();
+  await link("Lucas Martin").click();
+  await expect(active.getByText("No active loans.")).toBeVisible();
+  await expect(history.getByText("Bench vise")).toBeVisible();
+  await expect(history.getByText("On loan")).toHaveCount(0);
+});
+
 test("keep a member with five open loans visible but unavailable", async ({
   page,
 }) => {

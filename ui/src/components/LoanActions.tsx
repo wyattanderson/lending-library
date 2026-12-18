@@ -19,12 +19,12 @@ void graphql`
 
 void graphql`
   fragment LoanActions_loan on Loan {
-    returnedAt
-    isOverdue
+    ...LoanTable_loan
     equipment {
       ...LoanActions_equipment
     }
     borrower {
+      status
       activeLoanCount
     }
   }
@@ -54,6 +54,21 @@ const checkoutMutation = graphql`
         equipment {
           ...LoanActions_equipment
         }
+      }
+      ... on MemberSuspendedError {
+        member {
+          status
+          activeLoanCount
+        }
+      }
+      ... on LoanLimitReachedError {
+        member {
+          status
+          activeLoanCount
+        }
+      }
+      ... on NotFoundError {
+        requestedId
       }
     }
   }
@@ -182,6 +197,11 @@ function LoanDialog({
       case "MemberSuspendedError":
       case "LoanLimitReachedError":
         setMember(null);
+        break;
+      case "NotFoundError":
+        if ("requestedId" in result && result.requestedId === member?.id)
+          setMember(null);
+        else return onClose(result.error?.message ?? unknownError);
     }
     setError(result?.error?.message ?? unknownError);
   }
@@ -190,8 +210,15 @@ function LoanDialog({
     if (pending) return;
     setError("");
     const handlers = {
-      // Filtered lists, other history pages and the overview must refresh on the next visit.
-      updater: (store: RecordSourceSelectorProxy) => store.invalidateStore(),
+      // Relay merges the returned records immediately. Lists can gain rows
+      // they didn't contain, so checking only the changed IDs misses pages.
+      updater: (store: RecordSourceSelectorProxy) => {
+        const payload = store.getRootField(
+          loan ? "returnLoan" : "checkOutEquipment",
+        );
+        if (payload?.getType() !== "InvalidDueDateError")
+          store.invalidateStore();
+      },
       onError: () => setError(unknownError),
     };
     if (loan) {
@@ -279,7 +306,10 @@ function LoanDialog({
                   min={localDate(0)}
                   required
                   value={dueDate}
-                  onChange={(event) => setDueDate(event.target.value)}
+                  onChange={(event) => {
+                    setDueDate(event.target.value);
+                    setError("");
+                  }}
                   className="mt-2 block w-full rounded-lg border px-3 py-2 text-base font-normal"
                 />
               </label>

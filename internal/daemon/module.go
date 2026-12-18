@@ -3,6 +3,7 @@ package daemon
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log/slog"
 	"os"
@@ -18,15 +19,21 @@ import (
 // Module wires the service constructors and lifecycle hooks.
 var Module = fx.Module("daemon",
 	graph.Module,
-	fx.Provide(newLogger, newTracerProvider, newQueries, newMux, newHTTPServer),
+	storeProviders,
+	fx.Provide(newLogger, newTracerProvider, newDatabase, newMux, newHTTPServer),
 	fx.Invoke(registerHTTP),
 )
 
-func newQueries(
+var storeProviders = fx.Provide(
+	func(db *sql.DB) *store.Queries { return store.New(db) },
+	store.NewLoanWriter,
+)
+
+func newDatabase(
 	lc fx.Lifecycle,
 	cfg config.Config,
 	tp trace.TracerProvider,
-) (*store.Queries, error) {
+) (*sql.DB, error) {
 	db, err := store.Open(cfg.Database.Path, tp)
 	if err != nil {
 		return nil, err
@@ -41,7 +48,7 @@ func newQueries(
 		},
 		OnStop: func(context.Context) error { return db.Close() },
 	})
-	return store.New(db), nil
+	return db, nil
 }
 
 func newLogger(cfg config.Config) (*slog.Logger, error) {

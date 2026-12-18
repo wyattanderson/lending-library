@@ -63,7 +63,7 @@ VALUES (?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: checkoutState :one
-SELECT e.condition, m.status,
+SELECT sqlc.embed(e), sqlc.embed(m),
   (SELECT count(*) FROM loans l WHERE l.equipment_id = e.id AND l.returned_at IS NULL) AS on_loan,
   (SELECT count(*) FROM loans l WHERE l.member_id = m.id AND l.returned_at IS NULL) AS active_count
 FROM equipment e CROSS JOIN members m

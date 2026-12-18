@@ -68,7 +68,7 @@ func workshopEndpoint(
 	t.Cleanup(func() { require.NoError(t, pool.Close()) })
 	// Match daemon startup so concurrent root fields don't race to enable WAL.
 	require.NoError(t, pool.PingContext(t.Context()))
-	mux, err := newMux(config.Config{Production: production}, tp, testResolvers(t, store.New(pool)))
+	mux, err := newMux(config.Config{Production: production}, tp, testResolvers(t, pool))
 	require.NoError(t, err)
 
 	return db, func(accept string, body map[string]any, wantSQL ...string) *httptest.ResponseRecorder {
@@ -258,16 +258,16 @@ func TestMemberPageQueryCount(t *testing.T) {
 	}
 }
 
-func relayRequest(t *testing.T, name string, variables map[string]string) map[string]any {
+func relayRequest(t *testing.T, name string, variables any) map[string]any {
 	t.Helper()
 	documents, err := loadQueries(ui.Assets, false)
 	require.NoError(t, err)
 	if documents == nil {
 		t.Skip("run mise run ui:build to embed the Relay documents")
 	}
-	prefix := "query " + name
 	for hash, document := range documents {
-		if strings.HasPrefix(document, prefix+"(") || strings.HasPrefix(document, prefix+" {") {
+		_, operation, _ := strings.Cut(document, " ")
+		if strings.HasPrefix(operation, name+"(") || strings.HasPrefix(operation, name+" {") {
 			return map[string]any{
 				"operationName": name,
 				"variables":     variables,

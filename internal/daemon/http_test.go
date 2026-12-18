@@ -21,7 +21,6 @@ import (
 	"github.com/wyattanderson/lending-library/internal/config"
 	"github.com/wyattanderson/lending-library/internal/graph"
 	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 func workshop(t *testing.T) (config.Database, *sql.DB) {
@@ -96,7 +95,7 @@ func TestHTTPRoutes(t *testing.T) {
 func TestDatabaseRequiresExistingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.db")
 	lc := fxtest.NewLifecycle(t)
-	_, err := newQueries(
+	_, err := newDatabase(
 		lc,
 		config.Config{Database: config.Database{Path: path}},
 		noop.NewTracerProvider(),
@@ -106,10 +105,10 @@ func TestDatabaseRequiresExistingFile(t *testing.T) {
 	assert.NoFileExists(t, path)
 }
 
-func testResolvers(t *testing.T, db *store.Queries) graph.ResolverRoot {
+func testResolvers(t *testing.T, db *sql.DB) graph.ResolverRoot {
 	t.Helper()
 	var root graph.ResolverRoot
-	fxtest.New(t, graph.Module, fx.Supply(db), fx.Populate(&root))
+	fxtest.New(t, graph.Module, storeProviders, fx.Supply(db), fx.Populate(&root))
 	return root
 }
 
@@ -120,7 +119,7 @@ func TestCategories(t *testing.T) {
 	_, err := db.ExecContext(t.Context(),
 		"INSERT INTO categories (id, name) VALUES (?, 'Power'), (?, 'Hand')", power, hand)
 	require.NoError(t, err)
-	mux, err := newMux(config.Config{}, noop.NewTracerProvider(), testResolvers(t, store.New(db)))
+	mux, err := newMux(config.Config{}, noop.NewTracerProvider(), testResolvers(t, db))
 	require.NoError(t, err)
 	query := func(document string) string {
 		t.Helper()

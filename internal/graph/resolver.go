@@ -15,6 +15,7 @@ import (
 
 type resolverRoot struct {
 	db    *store.Queries
+	loans *store.LoanWriter
 	nodes map[string]nodeLookup
 }
 
@@ -22,9 +23,14 @@ func (r *resolverRoot) Query() QueryResolver { return queryResolver{r} }
 
 type queryResolver struct{ *resolverRoot }
 
+func (r *resolverRoot) Mutation() MutationResolver { return mutationResolver{r} }
+
+type mutationResolver struct{ *resolverRoot }
+
 type resolverParams struct {
 	fx.In
 	DB    *store.Queries
+	Loans *store.LoanWriter
 	Nodes []nodeLookup `group:"nodes"`
 }
 
@@ -36,7 +42,7 @@ func newResolvers(p resolverParams) (ResolverRoot, error) {
 		}
 		nodes[n.prefix] = n
 	}
-	return &resolverRoot{db: p.DB, nodes: nodes}, nil
+	return &resolverRoot{db: p.DB, loans: p.Loans, nodes: nodes}, nil
 }
 
 func (r queryResolver) Node(ctx context.Context, id identity.NodeID) (model.Node, error) {

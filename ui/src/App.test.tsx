@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http } from "msw/http";
+import { http, HttpResponse } from "msw/http";
 import { setupServer } from "msw/node";
 import { vi, afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -12,6 +12,13 @@ import { handlers, workshopResponse } from "./mocks/handlers";
 const server = setupServer(...handlers);
 beforeAll(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  // jsdom exposes the dialog element but doesn't implement its modal methods.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
   server.listen({ onUnhandledFrame: "error" });
 });
 afterEach(() => {
@@ -135,6 +142,48 @@ it("loads a returned loan directly with all three timestamps", async () => {
     "/loans",
   );
 });
+
+it.each([
+  ["MemberSuspendedError", "Member suspended.", "SUSPENDED", 0],
+  ["LoanLimitReachedError", "Loan limit reached.", "ACTIVE", 5],
+] as const)(
+  "clears a stale borrower after %s and lets the desk choose another member",
+  async (type, message, status, activeLoanCount) => {
+    const user = userEvent.setup();
+    renderApp("/equipment/equipment-18");
+    await user.click(await screen.findByRole("button", { name: "New loan" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const picker = dialog.getByRole("combobox", { name: "Member" });
+    const submit = dialog.getByRole("button", { name: "Open loan" });
+    await user.type(picker, "Theo");
+    await user.click(await dialog.findByRole("option", { name: /Theo Park/ }));
+    server.use(
+      http.post(
+        "*/graphql",
+        () =>
+          HttpResponse.json({
+            data: {
+              checkOutEquipment: {
+                __typename: type,
+                __isUserError: type,
+                message,
+                member: { id: "member-8", status, activeLoanCount },
+              },
+            },
+          }),
+        { once: true },
+      ),
+    );
+    await user.click(submit);
+    expect(await dialog.findByRole("alert")).toHaveTextContent(message);
+    expect(submit).toBeDisabled();
+    await user.clear(picker);
+    await user.type(picker, "Elena");
+    await user.click(await dialog.findByRole("option", { name: /Elena Ruiz/ }));
+    expect(submit).toBeEnabled();
+    expect(dialog.queryByRole("alert")).not.toBeInTheDocument();
+  },
+);
 
 it.each(["missing", "member-0", "equipment-0"])(
   "treats %s as a missing loan",

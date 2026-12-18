@@ -150,6 +150,7 @@ function LoanDetail() {
           key={loan.id}
           equipment={loan.equipment}
           loan={loan.returnedAt ? null : loan}
+          after={from === "equipment" ? after : undefined}
         />
       </div>
       <dl
