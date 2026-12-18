@@ -8,6 +8,7 @@ import (
 
 	"github.com/wyattanderson/lending-library/internal/graph/model"
 	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 // TODO: Replace these stubs with each feature's resolvers as it comes online.
@@ -26,7 +27,7 @@ func (queryResolver) Equipment(
 	_ *identity.NodeID,
 	_ *model.EquipmentAvailability,
 	_ int32,
-	_ *string,
+	_ *store.ListEquipmentCursor,
 ) (*model.EquipmentConnection, error) {
 	return nil, unimplemented(ctx)
 }
@@ -42,7 +43,7 @@ func (memberResolver) ActiveLoans(
 	ctx context.Context,
 	_ *model.Member,
 	_ int32,
-	_ *string,
+	_ *store.ListLoansCursor,
 ) (*model.LoanConnection, error) {
 	return nil, unimplemented(ctx)
 }
@@ -51,7 +52,7 @@ func (memberResolver) LoanHistory(
 	ctx context.Context,
 	_ *model.Member,
 	_ int32,
-	_ *string,
+	_ *store.ListLoansCursor,
 ) (*model.LoanConnection, error) {
 	return nil, unimplemented(ctx)
 }
@@ -60,7 +61,7 @@ func (queryResolver) Loans(
 	ctx context.Context,
 	_ model.LoanFilter,
 	_ int32,
-	_ *string,
+	_ *store.ListLoansCursor,
 ) (*model.LoanConnection, error) {
 	return nil, unimplemented(ctx)
 }

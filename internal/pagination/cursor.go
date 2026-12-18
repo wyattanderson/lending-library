@@ -2,8 +2,13 @@
 package pagination
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
+	"io"
+	"reflect"
+	"strconv"
+	"strings"
 
 	"github.com/fxamacker/cbor/v2"
 
@@ -56,5 +61,25 @@ func (c *Cursor[K, Key]) Decode(text string) error {
 		return errors.New("invalid cursor")
 	}
 	*c = NewCursor(identity.ID[K](t.ID), *t.Key)
+	return nil
+}
+
+// MarshalGQLContext writes the opaque cursor as a GraphQL string.
+func (c Cursor[K, Key]) MarshalGQLContext(_ context.Context, w io.Writer) error {
+	text, err := c.Encode()
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(w, strconv.Quote(text))
+	return err
+}
+
+// UnmarshalGQLContext checks the cursor before invoking a connection resolver.
+func (c *Cursor[K, Key]) UnmarshalGQLContext(_ context.Context, value any) error {
+	text, ok := value.(string)
+	if !ok || c.Decode(text) != nil {
+		kind := strings.TrimSuffix(reflect.TypeFor[K]().Name(), "Kind")
+		return errors.New("invalid " + strings.ToLower(kind) + " cursor")
+	}
 	return nil
 }

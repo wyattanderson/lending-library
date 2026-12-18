@@ -18,7 +18,7 @@ func pageLimit(first int32) (int64, error) {
 
 // forwardEdges builds only the visible edges, in the order returned by SQL.
 func forwardEdges[R, N any, K identity.Kind, Key any](
-	rows []R, first int32, after *string,
+	rows []R, first int32, after *pagination.Cursor[K, Key],
 	node func(R) *N, cursor func(R) pagination.Cursor[K, Key],
 ) ([]*model.Edge[N], *model.PageInfo, error) {
 	info := &model.PageInfo{HasPreviousPage: after != nil, HasNextPage: len(rows) > int(first)}

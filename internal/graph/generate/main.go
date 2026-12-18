@@ -26,7 +26,11 @@ func main() {
 	}
 	nodes := nodeModels{cfg: cfg, keys: make(map[string][]*modelgen.Field)}
 	plugin := &modelgen.Plugin{FieldHook: nodes.field, MutateHook: nodes.build}
-	if err := api.Generate(cfg, api.ReplacePlugin(plugin)); err != nil {
+	if err := api.Generate(
+		cfg,
+		api.ReplacePlugin(plugin),
+		api.AddPlugin(cursorArgs{}),
+	); err != nil {
 		log.Fatal(err)
 	}
 }

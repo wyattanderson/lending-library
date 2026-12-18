@@ -18,6 +18,7 @@ import (
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
 	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 // region    ***************************** api!.gotpl *****************************
@@ -57,7 +58,7 @@ type ComplexityRoot struct {
 		Condition    func(childComplexity int) int
 		CurrentLoan  func(childComplexity int) int
 		ID           func(childComplexity int) int
-		LoanHistory  func(childComplexity int, first int32, after *string) int
+		LoanHistory  func(childComplexity int, first int32, after *store.ListLoansCursor) int
 		Name         func(childComplexity int) int
 	}
 
@@ -140,9 +141,9 @@ type ComplexityRoot struct {
 
 	Member struct {
 		ActiveLoanCount func(childComplexity int) int
-		ActiveLoans     func(childComplexity int, first int32, after *string) int
+		ActiveLoans     func(childComplexity int, first int32, after *store.ListLoansCursor) int
 		ID              func(childComplexity int) int
-		LoanHistory     func(childComplexity int, first int32, after *string) int
+		LoanHistory     func(childComplexity int, first int32, after *store.ListLoansCursor) int
 		Name            func(childComplexity int) int
 		Status          func(childComplexity int) int
 	}
@@ -189,13 +190,13 @@ type ComplexityRoot struct {
 
 	Query struct {
 		Categories    func(childComplexity int) int
-		Equipment     func(childComplexity int, search *string, categoryID *identity.NodeID, availability *model.EquipmentAvailability, first int32, after *string) int
+		Equipment     func(childComplexity int, search *string, categoryID *identity.NodeID, availability *model.EquipmentAvailability, first int32, after *store.ListEquipmentCursor) int
 		EquipmentItem func(childComplexity int, id identity.NodeID) int
 		Loan          func(childComplexity int, id identity.NodeID) int
 		LoanLimit     func(childComplexity int) int
-		Loans         func(childComplexity int, filter model.LoanFilter, first int32, after *string) int
+		Loans         func(childComplexity int, filter model.LoanFilter, first int32, after *store.ListLoansCursor) int
 		Member        func(childComplexity int, id identity.NodeID) int
-		Members       func(childComplexity int, search *string, first int32, after *string) int
+		Members       func(childComplexity int, search *string, first int32, after *store.ListMembersCursor) int
 		Node          func(childComplexity int, id identity.NodeID) int
 		Overview      func(childComplexity int) int
 	}
@@ -222,7 +223,7 @@ type EquipmentResolver interface {
 
 	Availability(ctx context.Context, obj *model.Equipment) (model.EquipmentAvailability, error)
 	CurrentLoan(ctx context.Context, obj *model.Equipment) (*model.Loan, error)
-	LoanHistory(ctx context.Context, obj *model.Equipment, first int32, after *string) (*model.LoanConnection, error)
+	LoanHistory(ctx context.Context, obj *model.Equipment, first int32, after *store.ListLoansCursor) (*model.LoanConnection, error)
 }
 type EquipmentChangeResolver interface {
 	Overview(ctx context.Context, obj *model.EquipmentChange) (*model.WorkshopOverview, error)
@@ -239,8 +240,8 @@ type LoanChangeResolver interface {
 }
 type MemberResolver interface {
 	ActiveLoanCount(ctx context.Context, obj *model.Member) (int32, error)
-	ActiveLoans(ctx context.Context, obj *model.Member, first int32, after *string) (*model.LoanConnection, error)
-	LoanHistory(ctx context.Context, obj *model.Member, first int32, after *string) (*model.LoanConnection, error)
+	ActiveLoans(ctx context.Context, obj *model.Member, first int32, after *store.ListLoansCursor) (*model.LoanConnection, error)
+	LoanHistory(ctx context.Context, obj *model.Member, first int32, after *store.ListLoansCursor) (*model.LoanConnection, error)
 }
 type MutationResolver interface {
 	CheckOutEquipment(ctx context.Context, input model.CheckOutEquipmentInput) (model.CheckOutEquipmentResult, error)
@@ -253,12 +254,12 @@ type QueryResolver interface {
 	Node(ctx context.Context, id identity.NodeID) (model.Node, error)
 	Overview(ctx context.Context) (*model.WorkshopOverview, error)
 	Categories(ctx context.Context) ([]*model.Category, error)
-	Equipment(ctx context.Context, search *string, categoryID *identity.NodeID, availability *model.EquipmentAvailability, first int32, after *string) (*model.EquipmentConnection, error)
+	Equipment(ctx context.Context, search *string, categoryID *identity.NodeID, availability *model.EquipmentAvailability, first int32, after *store.ListEquipmentCursor) (*model.EquipmentConnection, error)
 	EquipmentItem(ctx context.Context, id identity.NodeID) (*model.Equipment, error)
-	Members(ctx context.Context, search *string, first int32, after *string) (*model.MemberConnection, error)
+	Members(ctx context.Context, search *string, first int32, after *store.ListMembersCursor) (*model.MemberConnection, error)
 	LoanLimit(ctx context.Context) (int32, error)
 	Member(ctx context.Context, id identity.NodeID) (*model.Member, error)
-	Loans(ctx context.Context, filter model.LoanFilter, first int32, after *string) (*model.LoanConnection, error)
+	Loans(ctx context.Context, filter model.LoanFilter, first int32, after *store.ListLoansCursor) (*model.LoanConnection, error)
 	Loan(ctx context.Context, id identity.NodeID) (*model.Loan, error)
 }
 type WorkshopOverviewResolver interface {
@@ -342,7 +343,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Equipment.LoanHistory(childComplexity, args["first"].(int32), args["after"].(*string)), true
+		return e.ComplexityRoot.Equipment.LoanHistory(childComplexity, args["first"].(int32), args["after"].(*store.ListLoansCursor)), true
 	case "Equipment.name":
 		if e.ComplexityRoot.Equipment.Name == nil {
 			break
@@ -607,7 +608,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Member.ActiveLoans(childComplexity, args["first"].(int32), args["after"].(*string)), true
+		return e.ComplexityRoot.Member.ActiveLoans(childComplexity, args["first"].(int32), args["after"].(*store.ListLoansCursor)), true
 	case "Member.id":
 		if e.ComplexityRoot.Member.ID == nil {
 			break
@@ -624,7 +625,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Member.LoanHistory(childComplexity, args["first"].(int32), args["after"].(*string)), true
+		return e.ComplexityRoot.Member.LoanHistory(childComplexity, args["first"].(int32), args["after"].(*store.ListLoansCursor)), true
 	case "Member.name":
 		if e.ComplexityRoot.Member.Name == nil {
 			break
@@ -800,7 +801,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.Equipment(childComplexity, args["search"].(*string), args["categoryId"].(*identity.NodeID), args["availability"].(*model.EquipmentAvailability), args["first"].(int32), args["after"].(*string)), true
+		return e.ComplexityRoot.Query.Equipment(childComplexity, args["search"].(*string), args["categoryId"].(*identity.NodeID), args["availability"].(*model.EquipmentAvailability), args["first"].(int32), args["after"].(*store.ListEquipmentCursor)), true
 	case "Query.equipmentItem":
 		if e.ComplexityRoot.Query.EquipmentItem == nil {
 			break
@@ -840,7 +841,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.Loans(childComplexity, args["filter"].(model.LoanFilter), args["first"].(int32), args["after"].(*string)), true
+		return e.ComplexityRoot.Query.Loans(childComplexity, args["filter"].(model.LoanFilter), args["first"].(int32), args["after"].(*store.ListLoansCursor)), true
 	case "Query.member":
 		if e.ComplexityRoot.Query.Member == nil {
 			break
@@ -862,7 +863,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Query.Members(childComplexity, args["search"].(*string), args["first"].(int32), args["after"].(*string)), true
+		return e.ComplexityRoot.Query.Members(childComplexity, args["search"].(*string), args["first"].(int32), args["after"].(*store.ListMembersCursor)), true
 	case "Query.node":
 		if e.ComplexityRoot.Query.Node == nil {
 			break
@@ -1664,8 +1665,8 @@ func (ec *executionContext) field_Equipment_loanHistory_args(ctx context.Context
 	}
 	args["first"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "after",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOString2ᚖstring(ctx, v)
+		func(ctx context.Context, v any) (*store.ListLoansCursor, error) {
+			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1686,8 +1687,8 @@ func (ec *executionContext) field_Member_activeLoans_args(ctx context.Context, r
 	}
 	args["first"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "after",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOString2ᚖstring(ctx, v)
+		func(ctx context.Context, v any) (*store.ListLoansCursor, error) {
+			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1708,8 +1709,8 @@ func (ec *executionContext) field_Member_loanHistory_args(ctx context.Context, r
 	}
 	args["first"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "after",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOString2ᚖstring(ctx, v)
+		func(ctx context.Context, v any) (*store.ListLoansCursor, error) {
+			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1868,8 +1869,8 @@ func (ec *executionContext) field_Query_equipment_args(ctx context.Context, rawA
 	}
 	args["first"] = arg3
 	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "after",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOString2ᚖstring(ctx, v)
+		func(ctx context.Context, v any) (*store.ListEquipmentCursor, error) {
+			return ec.unmarshalOEquipmentConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1912,8 +1913,8 @@ func (ec *executionContext) field_Query_loans_args(ctx context.Context, rawArgs 
 	}
 	args["first"] = arg1
 	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "after",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOString2ᚖstring(ctx, v)
+		func(ctx context.Context, v any) (*store.ListLoansCursor, error) {
+			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1956,8 +1957,8 @@ func (ec *executionContext) field_Query_members_args(ctx context.Context, rawArg
 	}
 	args["first"] = arg1
 	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "after",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOString2ᚖstring(ctx, v)
+		func(ctx context.Context, v any) (*store.ListMembersCursor, error) {
+			return ec.unmarshalOMemberConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2303,7 +2304,7 @@ func (ec *executionContext) _Equipment_loanHistory(ctx context.Context, field gr
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Equipment().LoanHistory(ctx, obj, fc.Args["first"].(int32), fc.Args["after"].(*string))
+			return ec.Resolvers.Equipment().LoanHistory(ctx, obj, fc.Args["first"].(int32), fc.Args["after"].(*store.ListLoansCursor))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.LoanConnection) graphql.Marshaler {
@@ -3475,7 +3476,7 @@ func (ec *executionContext) _Member_activeLoans(ctx context.Context, field graph
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Member().ActiveLoans(ctx, obj, fc.Args["first"].(int32), fc.Args["after"].(*string))
+			return ec.Resolvers.Member().ActiveLoans(ctx, obj, fc.Args["first"].(int32), fc.Args["after"].(*store.ListLoansCursor))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.LoanConnection) graphql.Marshaler {
@@ -3519,7 +3520,7 @@ func (ec *executionContext) _Member_loanHistory(ctx context.Context, field graph
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Member().LoanHistory(ctx, obj, fc.Args["first"].(int32), fc.Args["after"].(*string))
+			return ec.Resolvers.Member().LoanHistory(ctx, obj, fc.Args["first"].(int32), fc.Args["after"].(*store.ListLoansCursor))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.LoanConnection) graphql.Marshaler {
@@ -4258,7 +4259,7 @@ func (ec *executionContext) _Query_equipment(ctx context.Context, field graphql.
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().Equipment(ctx, fc.Args["search"].(*string), fc.Args["categoryId"].(*identity.NodeID), fc.Args["availability"].(*model.EquipmentAvailability), fc.Args["first"].(int32), fc.Args["after"].(*string))
+			return ec.Resolvers.Query().Equipment(ctx, fc.Args["search"].(*string), fc.Args["categoryId"].(*identity.NodeID), fc.Args["availability"].(*model.EquipmentAvailability), fc.Args["first"].(int32), fc.Args["after"].(*store.ListEquipmentCursor))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.EquipmentConnection) graphql.Marshaler {
@@ -4346,7 +4347,7 @@ func (ec *executionContext) _Query_members(ctx context.Context, field graphql.Co
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().Members(ctx, fc.Args["search"].(*string), fc.Args["first"].(int32), fc.Args["after"].(*string))
+			return ec.Resolvers.Query().Members(ctx, fc.Args["search"].(*string), fc.Args["first"].(int32), fc.Args["after"].(*store.ListMembersCursor))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.MemberConnection) graphql.Marshaler {
@@ -4457,7 +4458,7 @@ func (ec *executionContext) _Query_loans(ctx context.Context, field graphql.Coll
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Query().Loans(ctx, fc.Args["filter"].(model.LoanFilter), fc.Args["first"].(int32), fc.Args["after"].(*string))
+			return ec.Resolvers.Query().Loans(ctx, fc.Args["filter"].(model.LoanFilter), fc.Args["first"].(int32), fc.Args["after"].(*store.ListLoansCursor))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.LoanConnection) graphql.Marshaler {
@@ -8564,6 +8565,22 @@ func (ec *executionContext) marshalOEquipmentCondition2ᚖgithubᚗcomᚋwyattan
 	return v
 }
 
+func (ec *executionContext) unmarshalOEquipmentConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, v any) (*store.ListEquipmentCursor, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(store.ListEquipmentCursor)
+	err := res.UnmarshalGQLContext(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOEquipmentConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, sel ast.SelectionSet, v *store.ListEquipmentCursor) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return graphql.WrapContextMarshaler(ctx, v)
+}
+
 func (ec *executionContext) unmarshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx context.Context, v any) (*identity.NodeID, error) {
 	if v == nil {
 		return nil, nil
@@ -8594,11 +8611,43 @@ func (ec *executionContext) marshalOLoanConnection2ᚖgithubᚗcomᚋwyattanders
 	return ec._LoanConnection(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, v any) (*store.ListLoansCursor, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(store.ListLoansCursor)
+	err := res.UnmarshalGQLContext(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, sel ast.SelectionSet, v *store.ListLoansCursor) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return graphql.WrapContextMarshaler(ctx, v)
+}
+
 func (ec *executionContext) marshalOMember2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐMember(ctx context.Context, sel ast.SelectionSet, v *model.Member) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}
 	return ec._Member(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOMemberConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, v any) (*store.ListMembersCursor, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(store.ListMembersCursor)
+	err := res.UnmarshalGQLContext(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOMemberConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, sel ast.SelectionSet, v *store.ListMembersCursor) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return graphql.WrapContextMarshaler(ctx, v)
 }
 
 func (ec *executionContext) marshalONode2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐNode(ctx context.Context, sel ast.SelectionSet, v model.Node) graphql.Marshaler {

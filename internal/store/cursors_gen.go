@@ -13,14 +13,9 @@ func (row Equipment) ListEquipmentCursor() ListEquipmentCursor {
 	return pagination.NewCursor(row.ID, row.Name)
 }
 
-func (p *ListEquipmentParams) SetAfter(text string) error {
-	var cursor ListEquipmentCursor
-	if err := cursor.Decode(text); err != nil {
-		return err
-	}
+func (p *ListEquipmentParams) SetAfter(cursor ListEquipmentCursor) {
 	p.AfterID = &cursor.ID
 	p.AfterName = cursor.Key
-	return nil
 }
 
 type ListLoansCursor = pagination.Cursor[identity.LoanKind, int64]
@@ -29,14 +24,9 @@ func (row Loan) ListLoansCursor() ListLoansCursor {
 	return pagination.NewCursor(row.ID, row.CheckedOutAt)
 }
 
-func (p *ListLoansParams) SetAfter(text string) error {
-	var cursor ListLoansCursor
-	if err := cursor.Decode(text); err != nil {
-		return err
-	}
+func (p *ListLoansParams) SetAfter(cursor ListLoansCursor) {
 	p.AfterID = &cursor.ID
 	p.AfterTime = cursor.Key
-	return nil
 }
 
 type HistoryByEquipmentIDsCursor = pagination.Cursor[identity.LoanKind, int64]
@@ -45,14 +35,9 @@ func (row Loan) HistoryByEquipmentIDsCursor() HistoryByEquipmentIDsCursor {
 	return pagination.NewCursor(row.ID, row.CheckedOutAt)
 }
 
-func (p *HistoryByEquipmentIDsParams) SetAfter(text string) error {
-	var cursor HistoryByEquipmentIDsCursor
-	if err := cursor.Decode(text); err != nil {
-		return err
-	}
+func (p *HistoryByEquipmentIDsParams) SetAfter(cursor HistoryByEquipmentIDsCursor) {
 	p.AfterID = &cursor.ID
 	p.AfterTime = cursor.Key
-	return nil
 }
 
 type HistoryByMemberIDsCursor = pagination.Cursor[identity.LoanKind, int64]
@@ -61,14 +46,9 @@ func (row Loan) HistoryByMemberIDsCursor() HistoryByMemberIDsCursor {
 	return pagination.NewCursor(row.ID, row.CheckedOutAt)
 }
 
-func (p *HistoryByMemberIDsParams) SetAfter(text string) error {
-	var cursor HistoryByMemberIDsCursor
-	if err := cursor.Decode(text); err != nil {
-		return err
-	}
+func (p *HistoryByMemberIDsParams) SetAfter(cursor HistoryByMemberIDsCursor) {
 	p.AfterID = &cursor.ID
 	p.AfterTime = cursor.Key
-	return nil
 }
 
 type ListMembersCursor = pagination.Cursor[identity.MemberKind, string]
@@ -77,12 +57,7 @@ func (row Member) ListMembersCursor() ListMembersCursor {
 	return pagination.NewCursor(row.ID, row.Name)
 }
 
-func (p *ListMembersParams) SetAfter(text string) error {
-	var cursor ListMembersCursor
-	if err := cursor.Decode(text); err != nil {
-		return err
-	}
+func (p *ListMembersParams) SetAfter(cursor ListMembersCursor) {
 	p.AfterID = &cursor.ID
 	p.AfterName = cursor.Key
-	return nil
 }

@@ -65,7 +65,7 @@ func (r queryResolver) Members(
 	ctx context.Context,
 	search *string,
 	first int32,
-	after *string,
+	after *store.ListMembersCursor,
 ) (*model.MemberConnection, error) {
 	limit, err := pageLimit(first)
 	if err != nil {
@@ -77,9 +77,7 @@ func (r queryResolver) Members(
 		params.MemberID = parseMemberID(params.Search)
 	}
 	if after != nil {
-		if err := params.SetAfter(*after); err != nil {
-			return nil, errors.New("invalid member cursor")
-		}
+		params.SetAfter(*after)
 	}
 
 	conn := &model.MemberConnection{}

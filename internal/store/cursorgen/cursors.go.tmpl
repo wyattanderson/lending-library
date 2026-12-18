@@ -26,13 +26,9 @@ func (row {{.Model}}) {{.Query}}Cursor() {{.Query}}Cursor {
 	}){{else}}return pagination.NewCursor(row.ID, row.{{$first.Field}}){{end}}
 }
 
-func (p *{{.Query}}Params) SetAfter(text string) error {
-	var cursor {{.Query}}Cursor
-	if err := cursor.Decode(text); err != nil {
-		return err
-	}
+func (p *{{.Query}}Params) SetAfter(cursor {{.Query}}Cursor) {
 	p.AfterID = &cursor.ID
 	{{range .Keys}}p.{{.Param}} = cursor.Key{{if $multi}}.{{.Field}}{{end}}
-	{{end}}return nil
+	{{end -}}
 }
 {{end}}

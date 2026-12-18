@@ -161,10 +161,18 @@ startup. Each operation creates only the loaders it uses.
 
 For forward connections, `mise run generate:sql` builds the
 [cursor plugin](internal/store/cursorgen) and runs it alongside sqlc's Go
-generator. In [members](internal/graph/member.go), `params.SetAfter(*after)`
-checks the node kind and restores the SQL parameters. Pass
-`store.Member.ListMembersCursor` to `forwardEdges` to produce the matching
-[cursor](internal/pagination/cursor.go) from each visible row.
+generator. The [gqlgen hook](internal/graph/generate/cursors.go) binds a root
+connection's `after: String` argument to the cursor generated for
+`List<FieldName>`. For example, `Query.members` receives
+`*store.ListMembersCursor`. Nested fields returning the same connection
+share the root cursor type, so loan histories accept `*store.ListLoansCursor`.
+The schema and Relay variables still use strings.
+
+gqlgen decodes the [cursor](internal/pagination/cursor.go) and checks the
+node kind before calling the resolver. In [members](internal/graph/member.go),
+`params.SetAfter(*after)` copies its typed keys into the SQL parameters.
+Pass `store.Member.ListMembersCursor` to `forwardEdges` to produce the
+matching cursor from each visible row.
 
 Follow [ListMembers](internal/store/queries/members.sql) for new paged queries.
 The plugin recognizes `:many` queries with a nullable `after_id` cast to
