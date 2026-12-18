@@ -1,7 +1,10 @@
 package model
 
-// Edge pairs a node with its opaque position in a connection.
-type Edge[N any] struct {
-	Cursor string `json:"cursor"`
-	Node   *N     `json:"node"`
-}
+import "github.com/wyattanderson/lending-library/internal/relay"
+
+type (
+	// Edge binds generated edge aliases to the shared Relay type.
+	Edge[N any] = relay.Edge[N]
+	// PageInfo binds gqlgen connections to the shared page metadata.
+	PageInfo = relay.PageInfo
+)

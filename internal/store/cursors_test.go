@@ -31,18 +31,23 @@ func TestNameCursors(t *testing.T) {
 func TestLoanCursors(t *testing.T) {
 	row := store.Loan{ID: identity.LoanID{15: 42}, CheckedOutAt: 1725460000000000}
 	require.Equal(t, row.ListLoansCursor(), row.HistoryByMemberIDsCursor())
+	require.Equal(t, row.ListLoansCursor(), row.ActiveLoansByMemberIDsCursor())
 	require.Equal(t, row.ListLoansCursor(), row.HistoryByEquipmentIDsCursor())
 
 	var loans store.ListLoansParams
 	var members store.HistoryByMemberIDsParams
+	var active store.ActiveLoansByMemberIDsParams
 	var equipment store.HistoryByEquipmentIDsParams
 	loans.SetAfter(row.ListLoansCursor())
 	members.SetAfter(row.ListLoansCursor())
+	active.SetAfter(row.ListLoansCursor())
 	equipment.SetAfter(row.ListLoansCursor())
 	require.Equal(t, &row.ID, loans.AfterID)
 	require.Equal(t, &row.ID, members.AfterID)
+	require.Equal(t, &row.ID, active.AfterID)
 	require.Equal(t, &row.ID, equipment.AfterID)
 	require.Equal(t, row.CheckedOutAt, loans.AfterTime)
 	require.Equal(t, row.CheckedOutAt, members.AfterTime)
+	require.Equal(t, row.CheckedOutAt, active.AfterTime)
 	require.Equal(t, row.CheckedOutAt, equipment.AfterTime)
 }

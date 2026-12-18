@@ -125,8 +125,33 @@ Search accepts part of a name or the full `mem_` ID. For the next page, pass
 `endCursor` as `after` with the same search. Active counts include overdue
 loans. The directory and borrower picker omit `totalCount` to skip the count
 query. Use `member(id: ...)` to refetch a member or `node(id: ...)` to refetch
-a member or category. Categories are also available via `categories { id name }`.
-Member loan connections and the remaining root fields are still disconnected.
+a member, loan, equipment item or category. Categories are also available via
+`categories { id name }`.
+
+The member detail page defers active loans and borrowing history separately.
+Both lists show the newest checkouts first, breaking ties by descending loan
+ID. History includes returns. Each list has its own cursor and total count.
+
+```graphql
+query MemberDetail($id: ID!, $after: String) {
+  member(id: $id) {
+    name
+    status
+    activeLoans(first: 5) {
+      totalCount
+      edges { node { equipment { name assetTag } dueAt isOverdue } }
+    }
+    loanHistory(first: 10, after: $after) {
+      totalCount
+      edges { node { equipment { name } checkedOutAt returnedAt } }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}
+```
+
+The standalone equipment and loan queries, overview and mutations are still
+disconnected.
 `GET /healthz` returns HTTP 200 without calling a resolver.
 
 Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to
@@ -154,10 +179,73 @@ to check the prefix and recover a typed ID, or pass a typed loader to
 Keep each model's converter, batch query and resolvers together, as in
 [category.go](internal/graph/category.go). For queries returning at most one
 row per key, pass the sqlc method and a row-to-key/value function to
-[`loader.NewIndexed`](internal/loader/loader.go). Use `loader.New` for custom
-grouping. Register a node's Relay refetch path with `provideNode` in the
+[`loader.NewIndexed`](internal/loader/loader.go). Use `loader.NewGrouped` for
+ordered rows per key, including keys with no results. Register a node's
+Relay refetch path with `provideNode` in the
 [GraphQL module](internal/graph/module.go). Fx builds the prefix index at
 startup. Each operation creates only the loaders it uses.
+
+### Batching through Relay connections
+
+The [gqlgen adapter](internal/graph/batch/gqlgen.go) groups the visible
+parents of a selected field. For example, [Loan.equipment](internal/graph/loan.go)
+uses the equipment loader with a key extracted from each loan.
+
+```go
+var loanEquipment = batch.By(equipmentByID, func(l *model.Loan) identity.EquipmentID {
+    return l.EquipmentID
+})
+
+func (r loanResolver) Equipment(ctx context.Context, loan *model.Loan) (*model.Equipment, error) {
+    return loanEquipment.Load(ctx, r.db, loan)
+}
+```
+
+The first invocation reads the sibling nodes from gqlgen's field context
+and loads the group's keys together. Each resolver receives its own value
+or error. A standalone object forms a group of one. Use `batch.Value` for
+scalars and `batch.Connection` for nested connections. Each page keeps its own
+cursors and lookahead. Its visible nodes join the other pages' visible nodes
+for the next selected field.
+
+For example, the [nested directory test](internal/daemon/member_batch_test.go)
+loads members, active counts, active loan pages, equipment and categories
+in five SQL statements. Omitting the equipment fragment leaves three.
+gqlgen still handles fragments, aliases, deferred responses and error paths.
+
+Groups follow field occurrences within one operation. The [gqlgen integration
+test](internal/graph/batch/integration_test.go) checks the actual keys sent to
+the loader. For example, two aliased lists containing A/B and B/C issue two
+fetches. Whichever list runs first reserves B, even if B has no matching row.
+Each query takes up to 500 distinct keys. Include every argument affecting
+the lookup in the loader source.
+
+Declare each [relationship](internal/graph/batch/batch.go) once. Two fields
+can use the same loader with different keys in one resolver. For example,
+looking up a kit's primary items A/B and backups B/C computes both sets and
+fetches B once. Only the returned relationship supplies the next group.
+
+Use `When` to express a condition or access rule on the relationship.
+
+```go
+var currentLoan = batch.By(loansByEquipment, equipmentKey).
+    When(func(_ context.Context, item *model.Equipment) (bool, error) {
+        return item.Condition == model.EquipmentConditionServiceable, nil
+    })
+```
+
+Checks receive the operation context and each parent before key extraction,
+including on cache hits. A false result skips the lookup and returns the
+field's zero value. An error follows that parent's GraphQL path. The
+[relationship tests](internal/graph/batch/relationship_test.go) check both
+the response and the keys sent to the data source.
+
+Each top-level mutation gets a fresh scope. The adapter discards pre-write
+reads before gqlgen resolves the payload. If a resolver needs to read again
+after committing a write, call `batch.AfterWrite(ctx)` and obtain loaders
+from their factories again.
+
+### Pagination
 
 For forward connections, `mise run generate:sql` builds the
 [cursor plugin](internal/store/cursorgen) and runs it alongside sqlc's Go
@@ -173,6 +261,12 @@ node kind before calling the resolver. In [members](internal/graph/member.go),
 `params.SetAfter(*after)` copies its typed keys into the SQL parameters.
 Pass `store.Member.ListMembersCursor` to `forwardEdges` to produce the
 matching cursor from each visible row.
+
+For [member loans](internal/graph/member_loans.go), the loader source includes
+the page size and decoded cursor value. Members requesting the same page share
+one query. The SQL applies the limit inside each member's subquery so every
+member gets an independent lookahead row. Counts ignore pagination and the
+active count is shared with `Member.activeLoanCount`.
 
 Follow [ListMembers](internal/store/queries/members.sql) for new paged queries.
 The plugin recognizes `:many` queries with a nullable `after_id` cast to

@@ -9,9 +9,15 @@ SELECT * FROM loans
 WHERE returned_at IS NULL AND equipment_id IN (sqlc.slice('ids'));
 
 -- name: ActiveLoansByMemberIDs :many
-SELECT * FROM loans
-WHERE returned_at IS NULL AND member_id IN (sqlc.slice('ids'))
-ORDER BY member_id, checked_out_at DESC, id DESC;
+SELECT l.* FROM members p
+CROSS JOIN loans l ON l.id IN (
+  SELECT h.id FROM loans h
+  WHERE h.member_id = p.id AND h.returned_at IS NULL
+    AND (CAST(sqlc.narg(after_id) AS loan_id_blob) IS NULL OR (h.checked_out_at, h.id) < (CAST(sqlc.arg(after_time) AS INTEGER), sqlc.narg(after_id)))
+  ORDER BY h.checked_out_at DESC, h.id DESC LIMIT sqlc.arg(page_size)
+)
+WHERE p.id IN (sqlc.slice('ids'))
+ORDER BY l.checked_out_at DESC, l.id DESC;
 
 -- name: ListLoans :many
 SELECT * FROM loans
@@ -91,6 +97,8 @@ WHERE p.id IN (sqlc.slice('ids'))
 ORDER BY l.checked_out_at DESC, l.id DESC;
 
 -- name: LoanCountsByMemberIDs :many
-SELECT member_id, count(*) AS total FROM loans
-WHERE member_id IN (sqlc.slice('ids'))
-GROUP BY member_id;
+SELECT m.id AS member_id, count(l.id) AS total
+FROM members m
+LEFT JOIN loans l ON l.member_id = m.id
+WHERE m.id IN (sqlc.slice('ids'))
+GROUP BY m.id;

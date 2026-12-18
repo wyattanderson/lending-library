@@ -39,18 +39,20 @@ func (queryResolver) EquipmentItem(
 	return nil, unimplemented(ctx)
 }
 
-func (memberResolver) ActiveLoans(
+func (equipmentResolver) Availability(
 	ctx context.Context,
-	_ *model.Member,
-	_ int32,
-	_ *store.ListLoansCursor,
-) (*model.LoanConnection, error) {
+	_ *model.Equipment,
+) (model.EquipmentAvailability, error) {
+	return "", unimplemented(ctx)
+}
+
+func (equipmentResolver) CurrentLoan(ctx context.Context, _ *model.Equipment) (*model.Loan, error) {
 	return nil, unimplemented(ctx)
 }
 
-func (memberResolver) LoanHistory(
+func (equipmentResolver) LoanHistory(
 	ctx context.Context,
-	_ *model.Member,
+	_ *model.Equipment,
 	_ int32,
 	_ *store.ListLoansCursor,
 ) (*model.LoanConnection, error) {

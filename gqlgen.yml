@@ -17,6 +17,8 @@ models:
     model: github.com/wyattanderson/lending-library/internal/identity.NodeID
   Int:
     model: github.com/99designs/gqlgen/graphql.Int32
+  PageInfo:
+    model: github.com/wyattanderson/lending-library/internal/graph/model.PageInfo
   Equipment:
     fields:
       category:
@@ -37,6 +39,8 @@ models:
         resolver: true
   Loan:
     fields:
+      isOverdue:
+        resolver: true
       equipment:
         resolver: true
       borrower:

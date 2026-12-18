@@ -1,5 +1,8 @@
 # Project guidance
 
+- The goal is a framework-quality design. If you're uneasy about an approach
+  or unsure it's a good idea, pause before implementing it. Explain the concern
+  and tradeoffs, recommend a direction, and discuss it with the user first.
 - Before the first tagged release, snapshots have no backwards-compatibility
   requirements unless explicitly instructed. If the repository has no release
   tags, prefer better designs over preserving compatibility with earlier snapshots.

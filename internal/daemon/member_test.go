@@ -25,6 +25,18 @@ func memberDirectory(
 	production bool,
 ) (*sql.DB, func(map[string]any, ...string) string) {
 	t.Helper()
+	db, post := memberEndpoint(t, production)
+	return db, func(body map[string]any, wantSQL ...string) string {
+		t.Helper()
+		return post("application/json", body, wantSQL...).Body.String()
+	}
+}
+
+func memberEndpoint(
+	t *testing.T,
+	production bool,
+) (*sql.DB, func(string, map[string]any, ...string) *httptest.ResponseRecorder) {
+	t.Helper()
 	database, db := workshop(t)
 	// The first two members tie on name. Only the first has loans, including
 	// one overdue loan, one future loan and one return.
@@ -33,17 +45,19 @@ func memberDirectory(
 			(?, 'Alex: Lee', 'SUSPENDED'), (?, 'Alex: Lee', 'ACTIVE'), (?, 'Sam', 'ACTIVE')`,
 		identity.MemberID{15: 2}, identity.MemberID{15: 1}, identity.MemberID{15: 3})
 	require.NoError(t, err)
+	drill, saw := identity.EquipmentID{}, identity.EquipmentID{15: 1}
+	alex := identity.MemberID{15: 1}
 	_, err = db.ExecContext(t.Context(), `
 		INSERT INTO categories (id, name) VALUES (zeroblob(16), 'Tools');
 		INSERT INTO equipment (id, asset_tag, name, category_id) VALUES
-			(zeroblob(16), 'A', 'Drill', zeroblob(16)),
-			(randomblob(16), 'B', 'Saw', zeroblob(16));
-		INSERT INTO loans (id, equipment_id, member_id, checked_out_at, due_at, returned_at)
-			SELECT randomblob(16), e.id, m.id, 1, 2, 3 FROM equipment e, members m
-			WHERE e.asset_tag = 'A' AND m.name = 'Alex: Lee' AND m.status = 'ACTIVE';
-		INSERT INTO loans (id, equipment_id, member_id, checked_out_at, due_at)
-			SELECT randomblob(16), e.id, m.id, 4, CASE e.asset_tag WHEN 'A' THEN 5 ELSE 4102444800000000 END
-			FROM equipment e, members m WHERE m.name = 'Alex: Lee' AND m.status = 'ACTIVE';`)
+			(?, 'A', 'Drill', zeroblob(16)), (?, 'B', 'Saw', zeroblob(16))`, drill, saw)
+	require.NoError(t, err)
+	_, err = db.ExecContext(t.Context(), `
+		INSERT INTO loans (id, equipment_id, member_id, checked_out_at, due_at, returned_at) VALUES
+			(?, ?, ?, 1, 2, 3), (?, ?, ?, 4, 5, NULL), (?, ?, ?, 4, 4102444800000000, NULL)`,
+		identity.LoanID{15: 3}, drill, alex,
+		identity.LoanID{15: 2}, drill, alex,
+		identity.LoanID{15: 1}, saw, alex)
 	require.NoError(t, err)
 
 	recorder := tracetest.NewSpanRecorder()
@@ -55,7 +69,7 @@ func memberDirectory(
 	mux, err := newMux(config.Config{Production: production}, tp, testResolvers(t, store.New(pool)))
 	require.NoError(t, err)
 
-	return db, func(body map[string]any, wantSQL ...string) string {
+	return db, func(accept string, body map[string]any, wantSQL ...string) *httptest.ResponseRecorder {
 		t.Helper()
 		recorder.Reset()
 		data, err := json.Marshal(body)
@@ -67,6 +81,7 @@ func memberDirectory(
 			bytes.NewReader(data),
 		)
 		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", accept)
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
@@ -77,7 +92,7 @@ func memberDirectory(
 			}
 		}
 		require.ElementsMatch(t, wantSQL, queries, rec.Body.String())
-		return rec.Body.String()
+		return rec
 	}
 }
 
@@ -241,29 +256,34 @@ func TestMemberPageQueryCount(t *testing.T) {
 	}
 }
 
-func TestMemberRelayQueries(t *testing.T) {
+func relayRequest(t *testing.T, name string, variables map[string]string) map[string]any {
+	t.Helper()
 	documents, err := loadQueries(ui.Assets, false)
 	require.NoError(t, err)
 	if documents == nil {
 		t.Skip("run mise run ui:build to embed the Relay documents")
 	}
+	for hash, document := range documents {
+		if strings.HasPrefix(document, "query "+name+"(") {
+			return map[string]any{
+				"operationName": name,
+				"variables":     variables,
+				"extensions": map[string]any{
+					"persistedQuery": map[string]any{"version": 1, "sha256Hash": hash},
+				},
+			}
+		}
+	}
+	t.Fatalf("missing Relay operation %s", name)
+	return nil
+}
+
+func TestMemberRelayQueries(t *testing.T) {
 	db, run := memberDirectory(t, true)
 	addDirectoryPage(t, db)
 	request := func(name string, variables map[string]string) string {
 		t.Helper()
-		for hash, document := range documents {
-			if strings.HasPrefix(document, "query "+name+"(") {
-				return run(map[string]any{
-					"operationName": name,
-					"variables":     variables,
-					"extensions": map[string]any{
-						"persistedQuery": map[string]any{"version": 1, "sha256Hash": hash},
-					},
-				}, "ListMembers", "ActiveLoanCountsByMemberIDs")
-			}
-		}
-		t.Fatalf("missing Relay operation %s", name)
-		return ""
+		return run(relayRequest(t, name, variables), "ListMembers", "ActiveLoanCountsByMemberIDs")
 	}
 	first := readDirectoryPage(t, request("membersQuery", nil))
 	require.Len(t, first.Edges, 10)

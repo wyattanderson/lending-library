@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/relay"
 )
 
 type CheckOutEquipmentResult interface {
@@ -72,7 +73,7 @@ func (EquipmentChange) IsUpdateEquipmentResult() {}
 
 type EquipmentConnection struct {
 	Edges      []*EquipmentEdge `json:"edges"`
-	PageInfo   *PageInfo        `json:"pageInfo"`
+	PageInfo   *relay.PageInfo  `json:"pageInfo"`
 	TotalCount int32            `json:"totalCount"`
 }
 
@@ -130,9 +131,7 @@ type Loan struct {
 	DueAt                        time.Time  `json:"dueAt"`
 	ReturnedAt                   *time.Time `json:"returnedAt,omitempty"`
 	// ACTIVE until a return is recorded.
-	Status LoanStatus `json:"status"`
-	// True only while active and past due.
-	IsOverdue   bool                 `json:"isOverdue"`
+	Status      LoanStatus           `json:"status"`
 	EquipmentID identity.EquipmentID `json:"-"`
 	MemberID    identity.MemberID    `json:"-"`
 }
@@ -163,9 +162,9 @@ func (LoanChange) IsExtendLoanResult() {}
 
 // Newest checkouts first, with ties broken by descending loan ID.
 type LoanConnection struct {
-	Edges      []*LoanEdge `json:"edges"`
-	PageInfo   *PageInfo   `json:"pageInfo"`
-	TotalCount int32       `json:"totalCount"`
+	Edges      []*LoanEdge     `json:"edges"`
+	PageInfo   *relay.PageInfo `json:"pageInfo"`
+	TotalCount int32           `json:"totalCount"`
 }
 
 type LoanLimitReachedError struct {
@@ -192,9 +191,9 @@ type MemberChange struct {
 func (MemberChange) IsSetMemberStatusResult() {}
 
 type MemberConnection struct {
-	Edges      []*MemberEdge `json:"edges"`
-	PageInfo   *PageInfo     `json:"pageInfo"`
-	TotalCount int32         `json:"totalCount"`
+	Edges      []*MemberEdge   `json:"edges"`
+	PageInfo   *relay.PageInfo `json:"pageInfo"`
+	TotalCount int32           `json:"totalCount"`
 }
 
 type MemberSuspendedError struct {
@@ -224,17 +223,6 @@ func (NotFoundError) IsSetMemberStatusResult() {}
 
 func (NotFoundError) IsUserError()            {}
 func (this NotFoundError) GetMessage() string { return this.Message }
-
-// Opaque cursors encode the full sort key, including the ID. Continue strictly
-// after that key with the same filters, even if the item has left the results.
-// Refresh earlier pages to see items that newly qualify before the cursor.
-// Each totalCount counts all matching records before pagination.
-type PageInfo struct {
-	HasNextPage     bool    `json:"hasNextPage"`
-	HasPreviousPage bool    `json:"hasPreviousPage"`
-	StartCursor     *string `json:"startCursor,omitempty"`
-	EndCursor       *string `json:"endCursor,omitempty"`
-}
 
 // Omitted or null fields leave the corresponding values unchanged.
 type UpdateEquipmentInput struct {

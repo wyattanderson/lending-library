@@ -18,6 +18,17 @@ func (p *ListEquipmentParams) SetAfter(cursor ListEquipmentCursor) {
 	p.AfterName = cursor.Key
 }
 
+type ActiveLoansByMemberIDsCursor = pagination.Cursor[identity.LoanKind, int64]
+
+func (row Loan) ActiveLoansByMemberIDsCursor() ActiveLoansByMemberIDsCursor {
+	return pagination.NewCursor(row.ID, row.CheckedOutAt)
+}
+
+func (p *ActiveLoansByMemberIDsParams) SetAfter(cursor ActiveLoansByMemberIDsCursor) {
+	p.AfterID = &cursor.ID
+	p.AfterTime = cursor.Key
+}
+
 type ListLoansCursor = pagination.Cursor[identity.LoanKind, int64]
 
 func (row Loan) ListLoansCursor() ListLoansCursor {

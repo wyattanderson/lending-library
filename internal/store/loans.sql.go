@@ -14,19 +14,35 @@ import (
 )
 
 const activeLoansByMemberIDs = `-- name: ActiveLoansByMemberIDs :many
-SELECT id, equipment_id, member_id, checked_out_at, due_at, returned_at FROM loans
-WHERE returned_at IS NULL AND member_id IN (/*SLICE:ids*/?)
-ORDER BY member_id, checked_out_at DESC, id DESC
+SELECT l.id, l.equipment_id, l.member_id, l.checked_out_at, l.due_at, l.returned_at FROM members p
+CROSS JOIN loans l ON l.id IN (
+  SELECT h.id FROM loans h
+  WHERE h.member_id = p.id AND h.returned_at IS NULL
+    AND (CAST(?1 AS loan_id_blob) IS NULL OR (h.checked_out_at, h.id) < (CAST(?2 AS INTEGER), ?1))
+  ORDER BY h.checked_out_at DESC, h.id DESC LIMIT ?3
+)
+WHERE p.id IN (/*SLICE:ids*/?)
+ORDER BY l.checked_out_at DESC, l.id DESC
 `
 
-func (q *Queries) ActiveLoansByMemberIDs(ctx context.Context, ids []identity.MemberID) ([]Loan, error) {
+type ActiveLoansByMemberIDsParams struct {
+	AfterID   *identity.LoanID
+	AfterTime int64
+	PageSize  int64
+	Ids       []identity.MemberID
+}
+
+func (q *Queries) ActiveLoansByMemberIDs(ctx context.Context, arg ActiveLoansByMemberIDsParams) ([]Loan, error) {
 	query := activeLoansByMemberIDs
 	var queryParams []interface{}
-	if len(ids) > 0 {
-		for _, v := range ids {
+	queryParams = append(queryParams, arg.AfterID)
+	queryParams = append(queryParams, arg.AfterTime)
+	queryParams = append(queryParams, arg.PageSize)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
 			queryParams = append(queryParams, v)
 		}
-		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
 	} else {
 		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
 	}
@@ -385,9 +401,11 @@ func (q *Queries) LoanCountsByEquipmentIDs(ctx context.Context, ids []identity.E
 }
 
 const loanCountsByMemberIDs = `-- name: LoanCountsByMemberIDs :many
-SELECT member_id, count(*) AS total FROM loans
-WHERE member_id IN (/*SLICE:ids*/?)
-GROUP BY member_id
+SELECT m.id AS member_id, count(l.id) AS total
+FROM members m
+LEFT JOIN loans l ON l.member_id = m.id
+WHERE m.id IN (/*SLICE:ids*/?)
+GROUP BY m.id
 `
 
 type LoanCountsByMemberIDsRow struct {

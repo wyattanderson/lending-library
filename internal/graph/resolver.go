@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/vikstrous/dataloadgen"
 	"go.uber.org/fx"
 
 	"github.com/wyattanderson/lending-library/internal/graph/model"
 	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/loader"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
@@ -46,7 +46,7 @@ func (r queryResolver) Node(ctx context.Context, id identity.NodeID) (model.Node
 		return nil, nil
 	}
 	node, err := n.load(ctx, r.db, id)
-	if errors.Is(err, dataloadgen.ErrNotFound) {
+	if errors.Is(err, loader.ErrNotFound) {
 		return nil, nil
 	}
 	return node, err

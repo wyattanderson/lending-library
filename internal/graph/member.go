@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/99designs/gqlgen/graphql"
-	"github.com/vikstrous/dataloadgen"
 
+	"github.com/wyattanderson/lending-library/internal/graph/batch"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
 	"github.com/wyattanderson/lending-library/internal/identity"
 	"github.com/wyattanderson/lending-library/internal/lending"
@@ -36,7 +36,7 @@ var memberByID = loader.NewIndexed(
 
 func (r queryResolver) Member(ctx context.Context, id identity.NodeID) (*model.Member, error) {
 	member, err := LoadByNodeID(ctx, id, memberByID(ctx, r.db).Load)
-	if errors.Is(err, dataloadgen.ErrNotFound) {
+	if errors.Is(err, loader.ErrNotFound) {
 		return nil, nil
 	}
 	return member, err
@@ -53,8 +53,12 @@ var activeLoanCountByMember = loader.NewIndexed(
 	},
 )
 
+func memberKey(m *model.Member) identity.MemberID { return m.DBID }
+
+var activeLoanCount = batch.Value(activeLoanCountByMember, memberKey)
+
 func (r memberResolver) ActiveLoanCount(ctx context.Context, member *model.Member) (int32, error) {
-	count, err := activeLoanCountByMember(ctx, r.db).Load(ctx, member.DBID)
+	count, err := activeLoanCount.Load(ctx, r.db, member)
 	if err != nil {
 		return 0, err
 	}

@@ -13,7 +13,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/wyattanderson/lending-library/internal/loader"
+	"github.com/wyattanderson/lending-library/internal/graph/batch"
 )
 
 // NewHandler builds the GraphQL HTTP endpoint.
@@ -26,6 +26,7 @@ func NewHandler(tp trace.TracerProvider, queries PersistedQueries, root Resolver
 	server.AddTransport(transport.MultipartMixed{})
 	server.AddTransport(transport.POST{})
 	server.Use(queries)
+	server.AroundFields(batch.MutationScopes)
 	if !queries.Production {
 		server.Use(extension.Introspection{})
 	}
@@ -41,7 +42,7 @@ func NewHandler(tp trace.TracerProvider, queries PersistedQueries, root Resolver
 			} else {
 				span.SetName(kind)
 			}
-			return next(loader.WithScope(ctx))
+			return next(batch.WithScope(ctx))
 		},
 	)
 	server.AroundRootFields(func(ctx context.Context, next graphql.RootResolver) graphql.Marshaler {
