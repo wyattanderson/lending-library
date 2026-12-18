@@ -159,10 +159,16 @@ grouping. Register a node's Relay refetch path with `provideNode` in the
 [GraphQL module](internal/graph/module.go). Fx builds the prefix index at
 startup. Each operation creates only the loaders it uses.
 
-Forward connections use [opaque cursors](internal/pagination/cursor.go) that
-store a typed node ID and the sort key. SQL defines the comparison and order.
-The [connection helpers](internal/graph/connection.go) request one extra row
-and build edges and page boundaries from the visible rows.
+For forward connections, match the [cursor](internal/pagination/cursor.go)
+to the SQL sort order. For example, [members](internal/graph/member.go) use
+`pagination.NewCursor(row.ID, row.Name)` for `ORDER BY name, id`. Decode
+`after` into `pagination.Cursor[identity.MemberKind, string]` to check the
+node kind and recover both query parameters without fetching the boundary row.
+
+The generator aliases standard Relay edges such as `MemberEdge` to
+`model.Edge[Member]`. The [connection helpers](internal/graph/connection.go)
+use one extra row to detect the next page, encode each visible cursor as
+URL-safe base64 over CBOR, and reuse the first and last strings in `PageInfo`.
 
 Nodes without a matching row keep an `identity.NodeID` field. For a
 singleton, use the zero ULID in its own namespace, for example

@@ -76,11 +76,6 @@ type EquipmentConnection struct {
 	TotalCount int32            `json:"totalCount"`
 }
 
-type EquipmentEdge struct {
-	Cursor string     `json:"cursor"`
-	Node   *Equipment `json:"node"`
-}
-
 type EquipmentOnLoanError struct {
 	Message string `json:"message"`
 	// Authoritative state, including currentLoan.borrower for a lost checkout race.
@@ -173,11 +168,6 @@ type LoanConnection struct {
 	TotalCount int32       `json:"totalCount"`
 }
 
-type LoanEdge struct {
-	Cursor string `json:"cursor"`
-	Node   *Loan  `json:"node"`
-}
-
 type LoanLimitReachedError struct {
 	Message string  `json:"message"`
 	Member  *Member `json:"member"`
@@ -205,11 +195,6 @@ type MemberConnection struct {
 	Edges      []*MemberEdge `json:"edges"`
 	PageInfo   *PageInfo     `json:"pageInfo"`
 	TotalCount int32         `json:"totalCount"`
-}
-
-type MemberEdge struct {
-	Cursor string  `json:"cursor"`
-	Node   *Member `json:"node"`
 }
 
 type MemberSuspendedError struct {

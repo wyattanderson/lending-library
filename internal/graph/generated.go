@@ -2414,7 +2414,7 @@ func (ec *executionContext) _EquipmentConnection_edges(ctx context.Context, fiel
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.EquipmentEdge) graphql.Marshaler {
-			return ec.marshalNEquipmentEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEquipmentEdgeᚄ(ctx, selections, v)
+			return ec.marshalNEquipmentEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdgeᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -2488,7 +2488,7 @@ func (ec *executionContext) fieldContext_EquipmentConnection_totalCount(_ contex
 	return graphql.NewScalarFieldContext("EquipmentConnection", field, false, false, "Int")
 }
 
-func (ec *executionContext) _EquipmentEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.EquipmentEdge) (ret graphql.Marshaler) {
+func (ec *executionContext) _EquipmentEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.Edge[model.Equipment]) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
@@ -2511,7 +2511,7 @@ func (ec *executionContext) fieldContext_EquipmentEdge_cursor(_ context.Context,
 	return graphql.NewScalarFieldContext("EquipmentEdge", field, false, false, "String")
 }
 
-func (ec *executionContext) _EquipmentEdge_node(ctx context.Context, field graphql.CollectedField, obj *model.EquipmentEdge) (ret graphql.Marshaler) {
+func (ec *executionContext) _EquipmentEdge_node(ctx context.Context, field graphql.CollectedField, obj *model.Edge[model.Equipment]) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
@@ -3166,7 +3166,7 @@ func (ec *executionContext) _LoanConnection_edges(ctx context.Context, field gra
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.LoanEdge) graphql.Marshaler {
-			return ec.marshalNLoanEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐLoanEdgeᚄ(ctx, selections, v)
+			return ec.marshalNLoanEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdgeᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3240,7 +3240,7 @@ func (ec *executionContext) fieldContext_LoanConnection_totalCount(_ context.Con
 	return graphql.NewScalarFieldContext("LoanConnection", field, false, false, "Int")
 }
 
-func (ec *executionContext) _LoanEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.LoanEdge) (ret graphql.Marshaler) {
+func (ec *executionContext) _LoanEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.Edge[model.Loan]) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
@@ -3263,7 +3263,7 @@ func (ec *executionContext) fieldContext_LoanEdge_cursor(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("LoanEdge", field, false, false, "String")
 }
 
-func (ec *executionContext) _LoanEdge_node(ctx context.Context, field graphql.CollectedField, obj *model.LoanEdge) (ret graphql.Marshaler) {
+func (ec *executionContext) _LoanEdge_node(ctx context.Context, field graphql.CollectedField, obj *model.Edge[model.Loan]) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
@@ -3598,7 +3598,7 @@ func (ec *executionContext) _MemberConnection_edges(ctx context.Context, field g
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.MemberEdge) graphql.Marshaler {
-			return ec.marshalNMemberEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐMemberEdgeᚄ(ctx, selections, v)
+			return ec.marshalNMemberEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdgeᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3672,7 +3672,7 @@ func (ec *executionContext) fieldContext_MemberConnection_totalCount(_ context.C
 	return graphql.NewScalarFieldContext("MemberConnection", field, false, false, "Int")
 }
 
-func (ec *executionContext) _MemberEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.MemberEdge) (ret graphql.Marshaler) {
+func (ec *executionContext) _MemberEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.Edge[model.Member]) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
@@ -3695,7 +3695,7 @@ func (ec *executionContext) fieldContext_MemberEdge_cursor(_ context.Context, fi
 	return graphql.NewScalarFieldContext("MemberEdge", field, false, false, "String")
 }
 
-func (ec *executionContext) _MemberEdge_node(ctx context.Context, field graphql.CollectedField, obj *model.MemberEdge) (ret graphql.Marshaler) {
+func (ec *executionContext) _MemberEdge_node(ctx context.Context, field graphql.CollectedField, obj *model.Edge[model.Member]) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
@@ -6597,7 +6597,7 @@ func (ec *executionContext) _EquipmentConnection(ctx context.Context, sel ast.Se
 
 var equipmentEdgeImplementors = []string{"EquipmentEdge"}
 
-func (ec *executionContext) _EquipmentEdge(ctx context.Context, sel ast.SelectionSet, obj *model.EquipmentEdge) graphql.Marshaler {
+func (ec *executionContext) _EquipmentEdge(ctx context.Context, sel ast.SelectionSet, obj *model.Edge[model.Equipment]) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, equipmentEdgeImplementors)
 
 	out := graphql.NewFieldSet(fields)
@@ -6993,7 +6993,7 @@ func (ec *executionContext) _LoanConnection(ctx context.Context, sel ast.Selecti
 
 var loanEdgeImplementors = []string{"LoanEdge"}
 
-func (ec *executionContext) _LoanEdge(ctx context.Context, sel ast.SelectionSet, obj *model.LoanEdge) graphql.Marshaler {
+func (ec *executionContext) _LoanEdge(ctx context.Context, sel ast.SelectionSet, obj *model.Edge[model.Loan]) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, loanEdgeImplementors)
 
 	out := graphql.NewFieldSet(fields)
@@ -7211,7 +7211,7 @@ func (ec *executionContext) _MemberConnection(ctx context.Context, sel ast.Selec
 
 var memberEdgeImplementors = []string{"MemberEdge"}
 
-func (ec *executionContext) _MemberEdge(ctx context.Context, sel ast.SelectionSet, obj *model.MemberEdge) graphql.Marshaler {
+func (ec *executionContext) _MemberEdge(ctx context.Context, sel ast.SelectionSet, obj *model.Edge[model.Member]) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, memberEdgeImplementors)
 
 	out := graphql.NewFieldSet(fields)
@@ -8075,11 +8075,11 @@ func (ec *executionContext) marshalNEquipmentConnection2ᚖgithubᚗcomᚋwyatta
 	return ec._EquipmentConnection(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNEquipmentEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEquipmentEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.EquipmentEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNEquipmentEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.EquipmentEdge) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNEquipmentEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEquipmentEdge(ctx, sel, v[i])
+		return ec.marshalNEquipmentEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdge(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -8091,7 +8091,7 @@ func (ec *executionContext) marshalNEquipmentEdge2ᚕᚖgithubᚗcomᚋwyattande
 	return ret
 }
 
-func (ec *executionContext) marshalNEquipmentEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEquipmentEdge(ctx context.Context, sel ast.SelectionSet, v *model.EquipmentEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNEquipmentEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdge(ctx context.Context, sel ast.SelectionSet, v *model.EquipmentEdge) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "EquipmentEdge!")
 		return graphql.Null
@@ -8186,11 +8186,11 @@ func (ec *executionContext) marshalNLoanConnection2ᚖgithubᚗcomᚋwyattanders
 	return ec._LoanConnection(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNLoanEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐLoanEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.LoanEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNLoanEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.LoanEdge) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNLoanEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐLoanEdge(ctx, sel, v[i])
+		return ec.marshalNLoanEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdge(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -8202,7 +8202,7 @@ func (ec *executionContext) marshalNLoanEdge2ᚕᚖgithubᚗcomᚋwyattanderson�
 	return ret
 }
 
-func (ec *executionContext) marshalNLoanEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐLoanEdge(ctx context.Context, sel ast.SelectionSet, v *model.LoanEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNLoanEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdge(ctx context.Context, sel ast.SelectionSet, v *model.LoanEdge) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "LoanEdge!")
 		return graphql.Null
@@ -8246,11 +8246,11 @@ func (ec *executionContext) marshalNMemberConnection2ᚖgithubᚗcomᚋwyattande
 	return ec._MemberConnection(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNMemberEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐMemberEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MemberEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNMemberEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MemberEdge) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNMemberEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐMemberEdge(ctx, sel, v[i])
+		return ec.marshalNMemberEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdge(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -8262,7 +8262,7 @@ func (ec *executionContext) marshalNMemberEdge2ᚕᚖgithubᚗcomᚋwyattanderso
 	return ret
 }
 
-func (ec *executionContext) marshalNMemberEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐMemberEdge(ctx context.Context, sel ast.SelectionSet, v *model.MemberEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNMemberEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋgraphᚋmodelᚐEdge(ctx context.Context, sel ast.SelectionSet, v *model.MemberEdge) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "MemberEdge!")
 		return graphql.Null

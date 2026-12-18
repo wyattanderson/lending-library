@@ -16,6 +16,8 @@ import (
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
+type memberCursor = pagination.Cursor[identity.MemberKind, string]
+
 type memberResolver struct{ *resolverRoot }
 
 func (r *resolverRoot) Member() MemberResolver { return memberResolver{r} }
@@ -78,10 +80,11 @@ func (r queryResolver) Members(
 		params.MemberID = parseMemberID(params.Search)
 	}
 	if after != nil {
-		params.AfterName, params.AfterID = pagination.Decode(*after, parseMemberID)
-		if params.AfterID == nil {
+		var cursor memberCursor
+		if err := cursor.Decode(*after); err != nil {
 			return nil, errors.New("invalid member cursor")
 		}
+		params.AfterName, params.AfterID = cursor.Key, &cursor.ID
 	}
 
 	conn := &model.MemberConnection{}
@@ -107,15 +110,15 @@ func (r queryResolver) Members(
 		return nil, err
 	}
 	byID := memberByID(ctx, r.db)
-	makeEdge := func(row store.Member) (*model.MemberEdge, *string) {
-		edge := &model.MemberEdge{
-			Cursor: pagination.Cursor(row.ID.NodeID().String(), row.Name),
-			Node:   memberFromRow(row),
-		}
-		byID.Prime(row.ID, edge.Node)
-		return edge, &edge.Cursor
+	build := func(row store.Member) (*model.Member, memberCursor) {
+		member := memberFromRow(row)
+		byID.Prime(row.ID, member)
+		return member, pagination.NewCursor(row.ID, row.Name)
 	}
-	conn.Edges, conn.PageInfo = forwardEdges(rows, first, after, makeEdge)
+	conn.Edges, conn.PageInfo, err = forwardEdges(rows, first, after, build)
+	if err != nil {
+		return nil, err
+	}
 	return conn, nil
 }
 

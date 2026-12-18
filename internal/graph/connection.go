@@ -4,6 +4,8 @@ import (
 	"errors"
 
 	"github.com/wyattanderson/lending-library/internal/graph/model"
+	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/pagination"
 )
 
 // pageLimit reserves one extra row to determine hasNextPage without a count.
@@ -15,19 +17,25 @@ func pageLimit(first int32) (int64, error) {
 }
 
 // forwardEdges builds only the visible edges, in the order returned by SQL.
-func forwardEdges[R, E any](
-	rows []R, first int32, after *string, edge func(R) (E, *string),
-) ([]E, *model.PageInfo) {
+func forwardEdges[R, N any, K identity.Kind, Key any](
+	rows []R, first int32, after *string, build func(R) (*N, pagination.Cursor[K, Key]),
+) ([]*model.Edge[N], *model.PageInfo, error) {
 	info := &model.PageInfo{HasPreviousPage: after != nil, HasNextPage: len(rows) > int(first)}
 	if info.HasNextPage {
 		rows = rows[:first]
 	}
-	edges := make([]E, len(rows))
+	edges := make([]*model.Edge[N], len(rows))
 	for i, row := range rows {
-		edges[i], info.EndCursor = edge(row)
-		if i == 0 {
-			info.StartCursor = info.EndCursor
+		node, cursor := build(row)
+		text, err := cursor.Encode()
+		if err != nil {
+			return nil, nil, err
 		}
+		edges[i] = &model.Edge[N]{Node: node, Cursor: text}
 	}
-	return edges, info
+	if len(edges) > 0 {
+		info.StartCursor = &edges[0].Cursor
+		info.EndCursor = &edges[len(edges)-1].Cursor
+	}
+	return edges, info, nil
 }
