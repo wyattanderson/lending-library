@@ -26,9 +26,9 @@ func TestUnwiredRootFields(t *testing.T) {
 		PersistedQueries{},
 		&resolverRoot{},
 	)
-	query := url.QueryEscape("{ categories: loans { totalCount } }")
+	query := url.QueryEscape("{ summary: overview { loanCount } }")
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/graphql?query="+query, nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	assert.Contains(t, rec.Body.String(), "Query.loans is not implemented")
+	assert.Contains(t, rec.Body.String(), "Query.overview is not implemented")
 }

@@ -175,7 +175,31 @@ page defers `currentLoan` and `loanHistory` separately. History includes the
 current loan and uses the same checkout order as member history. The directory
 filters and page stay in the URL while you browse an item and its loans.
 
-The standalone loan queries, overview and mutations are still disconnected.
+The loan directory lists the newest checkouts first, breaking ties by descending
+loan ID. `ALL` is the default. `ACTIVE` includes overdue loans, `OVERDUE` lists
+only unreturned loans past their due time, and `RETURNED` includes every return,
+even if it was late. Keep the filter fixed when paging.
+
+```graphql
+query LoanDirectory($filter: LoanFilter! = ALL, $after: String) {
+  loans(filter: $filter, first: 10, after: $after) {
+    edges {
+      node {
+        id status isOverdue checkedOutAt dueAt returnedAt
+        equipment { name assetTag }
+        borrower { name }
+      }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+```
+
+Use `loan(id: ...)` or `node(id: ...)` for a single loan. The directory batches
+equipment and borrowers separately. Request `totalCount` to count all matches
+before pagination. The count, page and `isOverdue` use the operation start time.
+
+The overview and mutations are still disconnected in the Go service.
 `GET /healthz` returns HTTP 200 without calling a resolver.
 
 Set `http.listen` in a [YAML configuration file](config.example.yaml) passed to

@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { graphql, useFragment } from "react-relay";
 import type { LoanTable_loan$key } from "./__generated__/LoanTable_loan.graphql";
-import { loanDate } from "@/lib/loans";
+import { loanDate, loanStatus } from "@/lib/loans";
+import { StatusBadge } from "./DetailHeader";
 
 const views = {
   overview: { from: "overview", empty: "No overdue loans." },
@@ -57,7 +58,15 @@ function LoanTableHead({ view }: { view: LoanView }) {
             {history ? "Checked out" : "Borrower"}
           </th>
         )}
-        <th>{history ? "Returned" : "Due date"}</th>
+        {view === "loans" ? (
+          <>
+            <th className="hidden md:table-cell">Checked out</th>
+            <th className="hidden sm:table-cell">Due date</th>
+            <th>Status</th>
+          </>
+        ) : (
+          <th>{history ? "Returned" : "Due date"}</th>
+        )}
         <th className="w-8">
           <span className="sr-only">Details</span>
         </th>
@@ -142,7 +151,7 @@ function LoanRow({ loan, view }: { loan: LoanTable_loan$key; view: LoanView }) {
   );
   return (
     <tr className="relative hover:bg-muted/60">
-      <td>
+      <td className="wrap-anywhere">
         <Link
           to="/loans/$loanId"
           params={{ loanId: id }}
@@ -169,7 +178,31 @@ function LoanRow({ loan, view }: { loan: LoanTable_loan$key; view: LoanView }) {
           {history ? checkedOut : borrower.name}
         </td>
       )}
-      {history ? (
+      {view === "loans" ? (
+        <>
+          <td className="hidden md:table-cell">{checkedOut}</td>
+          <td className="hidden sm:table-cell">
+            <time dateTime={dueAt}>{due}</time>
+          </td>
+          <td>
+            <StatusBadge
+              statusLabel="Loan status"
+              {...loanStatus(returnedAt, isOverdue)}
+            />
+            <span className="mt-1 block text-xs whitespace-nowrap text-muted-foreground sm:hidden">
+              {returnedAt ? (
+                <time dateTime={returnedAt}>
+                  {loanDate.format(new Date(returnedAt))}
+                </time>
+              ) : (
+                <>
+                  Due <time dateTime={dueAt}>{due}</time>
+                </>
+              )}
+            </span>
+          </td>
+        </>
+      ) : history ? (
         <td>
           {returnedAt ? (
             <time dateTime={returnedAt}>
@@ -198,11 +231,6 @@ function LoanRow({ loan, view }: { loan: LoanTable_loan$key; view: LoanView }) {
           {(view === "active" || view === "current") && isOverdue && (
             <span className="mt-1 block px-2 text-xs font-medium text-destructive">
               Overdue
-            </span>
-          )}
-          {returnedAt && (
-            <span className="block text-xs text-muted-foreground">
-              Returned
             </span>
           )}
         </td>

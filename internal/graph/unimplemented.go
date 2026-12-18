@@ -8,7 +8,6 @@ import (
 
 	"github.com/wyattanderson/lending-library/internal/graph/model"
 	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 // TODO: Replace these stubs with each feature's resolvers as it comes online.
@@ -18,19 +17,6 @@ func unimplemented(ctx context.Context) error {
 }
 
 func (queryResolver) Overview(ctx context.Context) (*model.WorkshopOverview, error) {
-	return nil, unimplemented(ctx)
-}
-
-func (queryResolver) Loans(
-	ctx context.Context,
-	_ model.LoanFilter,
-	_ int32,
-	_ *store.ListLoansCursor,
-) (*model.LoanConnection, error) {
-	return nil, unimplemented(ctx)
-}
-
-func (queryResolver) Loan(ctx context.Context, _ identity.NodeID) (*model.Loan, error) {
 	return nil, unimplemented(ctx)
 }
 

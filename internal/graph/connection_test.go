@@ -10,8 +10,7 @@ import (
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
-// Exercise gqlgen's argument bindings independently of the SQL resolvers,
-// including connections whose resolvers are still stubs.
+// Exercise gqlgen's argument bindings independently of the SQL resolvers.
 func TestConnectionArguments(t *testing.T) {
 	schema := NewExecutableSchema(Config{}).Schema()
 	members := schema.Query.Fields.ForName("members")

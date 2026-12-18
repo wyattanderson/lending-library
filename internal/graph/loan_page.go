@@ -19,6 +19,18 @@ type loanPage struct {
 	after    store.ListLoansCursor
 }
 
+func newLoanPage(db *store.Queries, first int32, after *store.ListLoansCursor) (loanPage, error) {
+	limit, err := pageLimit(first)
+	if err != nil {
+		return loanPage{}, err
+	}
+	page := loanPage{db: db, limit: limit, hasAfter: after != nil}
+	if after != nil {
+		page.after = *after
+	}
+	return page, nil
+}
+
 func (p loanPage) edges(
 	ctx context.Context,
 	rows []store.Loan,
@@ -41,7 +53,7 @@ func loanConnection[P any](
 	page *batch.Field[loanPage, P, batch.Page[model.Loan]],
 	count *batch.Field[*store.Queries, P, int64],
 ) (*model.LoanConnection, error) {
-	limit, err := pageLimit(first)
+	source, err := newLoanPage(db, first, after)
 	if err != nil {
 		return nil, err
 	}
@@ -60,10 +72,6 @@ func loanConnection[P any](
 		return conn, nil
 	}
 
-	source := loanPage{db: db, limit: limit, hasAfter: after != nil}
-	if after != nil {
-		source.after = *after
-	}
 	visible, err := page.Load(ctx, source, parent)
 	if err != nil {
 		return nil, err

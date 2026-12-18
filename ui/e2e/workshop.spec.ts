@@ -1,5 +1,39 @@
 import { expect, test } from "@playwright/test";
 
+test("filter loans from a later page and keep overdue loans in Active", async ({
+  page,
+}) => {
+  await page.goto("/loans");
+  const filters = page.getByRole("navigation", { name: "Filter loans" });
+  const table = page.getByRole("table");
+  const next = page.getByRole("button", { name: "Next page" });
+  await expect(table.getByText("Returned")).toHaveCount(2);
+  await next.click();
+  await expect(page).toHaveURL(/after=/);
+  await expect(table.getByText("Returned")).toHaveCount(10);
+
+  await filters.getByRole("link", { name: "active" }).click();
+  await expect(page).toHaveURL(/\/loans\?filter=ACTIVE$/);
+  await expect(table.getByText("Active")).toHaveCount(3);
+  await expect(table.getByText("Overdue")).toHaveCount(5);
+  await expect(table.getByText("Returned")).toHaveCount(0);
+  await expect(next).toHaveCount(0);
+
+  await table.getByRole("link", { name: "Jigsaw" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Loan details" }),
+  ).toBeVisible();
+  await expect(page.getByText("Active", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Back to loans" }).click();
+  await expect(page).toHaveURL(/\/loans\?filter=ACTIVE$/);
+  await filters.getByRole("link", { name: "overdue" }).click();
+  await expect(table.getByText("Active")).toHaveCount(0);
+  await expect(table.getByText("Overdue")).toHaveCount(5);
+  await filters.getByRole("link", { name: "returned" }).click();
+  await expect(table.getByText("Returned")).toHaveCount(10);
+  await expect(next).toBeEnabled();
+});
+
 test("follow an overdue loan and change the URL filter", async ({ page }) => {
   await page.goto("/");
   await expect(

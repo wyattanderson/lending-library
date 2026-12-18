@@ -19,7 +19,7 @@ type loanNode struct {
 	ID, Status, CheckedOutAt, DueAt string
 	IsOverdue                       bool
 	ReturnedAt                      *string
-	Equipment                       struct{ Name, AssetTag string }
+	Equipment                       struct{ ID, Name, AssetTag string }
 	Borrower                        struct{ ID, Name string }
 }
 

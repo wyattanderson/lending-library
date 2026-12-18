@@ -8,7 +8,12 @@ import { DetailHeader } from "@/components/DetailHeader";
 import { LoanActions } from "@/components/LoanActions";
 import { pageSearch } from "@/components/Pagination";
 import { equipmentFilters, type EquipmentFilters } from "@/lib/equipment";
-import { loanDate, loanFilters, type LoanFilter } from "@/lib/loans";
+import {
+  loanDate,
+  loanFilters,
+  loanStatus,
+  type LoanFilter,
+} from "@/lib/loans";
 import type { loansDetailQuery } from "./__generated__/loansDetailQuery.graphql";
 
 const sources = ["overview", "member", "equipment"] as const;
@@ -39,7 +44,6 @@ export const Route = createFileRoute("/loans_/$loanId")({
 
 const backClass =
   "mb-5 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline";
-const tones = { Active: "amber", Overdue: "red", Returned: "green" } as const;
 
 const time = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
@@ -127,11 +131,6 @@ function LoanDetail() {
       link: destinations.member,
     },
   ];
-  const status = loan.returnedAt
-    ? "Returned"
-    : loan.isOverdue
-      ? "Overdue"
-      : "Active";
   return (
     <>
       <Link {...destinations[from]} className={backClass}>
@@ -142,8 +141,7 @@ function LoanDetail() {
           art={clipboard}
           name="Loan details"
           statusLabel="Loan status"
-          status={status}
-          tone={tones[status]}
+          {...loanStatus(loan.returnedAt, loan.isOverdue)}
           className="mb-0"
         >
           Loan ID · {loan.id}
