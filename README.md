@@ -89,6 +89,11 @@ name or exact ID. Suspended members and members with five open loans appear
 with a reason they can't borrow. The calendar defaults to seven days from
 today. Loans are due at the end of the selected day in the browser's time zone.
 
+Choose **Extend loan** on the equipment or active loan page. The calendar
+defaults to seven days after the current due date or today, whichever is
+later. Saving immediately updates the due date and clears any overdue badge.
+Relay rolls back the change if the request fails and shows an error.
+
 Choose **Return item** on the equipment or active loan page to confirm a
 return. Select **Under maintenance** if the item needs repair before its
 next loan. Reloading the demo resets the sample data.
@@ -247,8 +252,8 @@ overview with `node(id: ...)`. An activity-only query skips the count query.
 Checkout requires a serviceable item with no current loan, an active member
 with fewer than five open loans (including overdue loans), and a future due
 time. SQLite takes the write lock before checking these rules. Each successful
-checkout or return commits the loan, any condition change and one activity
-event together.
+checkout, extension or return commits the loan, any condition change and
+one activity event together.
 
 ```graphql
 mutation Checkout($input: CheckOutEquipmentInput!) {
@@ -265,6 +270,18 @@ mutation Checkout($input: CheckOutEquipmentInput!) {
   }
 }
 
+mutation Extend($input: ExtendLoanInput!) {
+  extendLoan(input: $input) {
+    __typename
+    ... on LoanChange {
+      loan { id dueAt isOverdue }
+      activity { kind dueAt }
+    }
+    ... on UserError { message }
+    ... on LoanAlreadyReturnedError { loan { id returnedAt } }
+  }
+}
+
 mutation Return($loanId: ID!, $condition: EquipmentCondition) {
   returnLoan(loanId: $loanId, condition: $condition) {
     __typename
@@ -276,6 +293,8 @@ mutation Return($loanId: ID!, $condition: EquipmentCondition) {
 ```
 
 Pass `equipmentId`, `memberId` and an RFC 3339 `dueAt` in the checkout input.
+To extend an active loan, pass `loanId` and a new `dueAt` later than both
+the current time and the stored deadline. This works for overdue loans too.
 Omit the return condition to preserve it, or pass `UNDER_MAINTENANCE` to
 keep the item out of circulation. A repeated return leaves the first return
 and the item's condition intact.
@@ -285,8 +304,7 @@ failures use GraphQL field errors. Relay merges the returned records into
 the open page and refreshes cached filters, histories and overview data on
 the next visit.
 
-The Go service still leaves `extendLoan`, `updateEquipment` and
-`setMemberStatus` unimplemented.
+The Go service still leaves `updateEquipment` and `setMemberStatus` unimplemented.
 
 `GET /healthz` returns HTTP 200 without calling a resolver.
 

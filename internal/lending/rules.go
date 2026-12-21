@@ -14,8 +14,9 @@ var (
 	ErrMaintenance       = errors.New("equipment under maintenance")
 	ErrSuspended         = errors.New("member suspended")
 	ErrLoanLimit         = errors.New("loan limit reached")
-	ErrInvalidDueDate    = errors.New("due time must be in the future")
-	ErrNoActiveLoan      = errors.New("no active loan for this ID")
+	ErrInvalidDueDate    = errors.New("invalid due time")
+	ErrLoanNotFound      = errors.New("loan not found")
+	ErrAlreadyReturned   = errors.New("loan already returned")
 )
 
 // CheckoutState is read under the same write lock as the new loan.

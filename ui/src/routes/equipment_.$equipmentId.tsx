@@ -215,6 +215,7 @@ function CurrentLoan({
       @refetchable(queryName: "equipmentCurrentLoanQuery") {
         currentLoan @catch(to: RESULT) {
           id
+          dueAt
           borrower {
             name
           }

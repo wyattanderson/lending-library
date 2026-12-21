@@ -127,6 +127,9 @@ it("loads a returned loan directly with all three timestamps", async () => {
   renderApp("/loans/loan-6");
   expect(await screen.findByText("Loan ID · loan-6")).toBeVisible();
   expect(screen.getByText("Returned")).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Extend loan" }),
+  ).not.toBeInTheDocument();
   const dates = within(screen.getByLabelText("Loan dates"));
   for (const label of ["Checked out", "Due date", "Return date"]) {
     const timestamp = dates
@@ -578,5 +581,79 @@ it.each([
     await act(async () => router.history.forward());
     expect(await history.findByText(last)).toBeVisible();
     expect(requests).toEqual([detailQuery, historyQuery]);
+  },
+);
+
+it.each(["success", "rejection", "network failure"])(
+  "shows an extension before confirmation and reconciles a %s",
+  async (outcome) => {
+    const user = userEvent.setup();
+    renderApp("/loans/loan-0");
+    await user.click(
+      await screen.findByRole("button", { name: "Extend loan" }),
+    );
+    const dialog = within(screen.getByRole("dialog"));
+    const due = () =>
+      within(screen.getByLabelText("Loan dates"))
+        .getByText("Due date")
+        .nextElementSibling?.querySelector("time");
+    const original = due()?.dateTime;
+    const input = dialog.getByLabelText<HTMLInputElement>("New due date");
+    const requested = new Date(input.value + "T23:59:59.999").toISOString();
+    const pending = deferredResponse();
+    server.use(
+      http.post(
+        "*/graphql",
+        async () => {
+          await pending.response;
+          if (outcome === "network failure") return HttpResponse.error();
+          return HttpResponse.json({
+            data: {
+              extendLoan:
+                outcome === "success"
+                  ? {
+                      __typename: "LoanChange",
+                      loan: {
+                        id: "loan-0",
+                        dueAt: "2099-03-12T10:00:00Z",
+                        isOverdue: false,
+                      },
+                    }
+                  : {
+                      __typename: "InvalidDueDateError",
+                      message: "Choose a later date.",
+                    },
+            },
+          });
+        },
+        { once: true },
+      ),
+    );
+    try {
+      await user.click(dialog.getByRole("button", { name: "Save extension" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(due()).toHaveAttribute("datetime", requested);
+      expect(screen.getByText("Active")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Extending…" })).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: "Return item" }),
+      ).toBeDisabled();
+    } finally {
+      pending.release();
+    }
+
+    expect(
+      await screen.findByRole("button", { name: "Extend loan" }),
+    ).toBeEnabled();
+    if (outcome === "success") {
+      expect(due()).toHaveAttribute("datetime", "2099-03-12T10:00:00Z");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    } else {
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        outcome === "rejection" ? "Choose a later date." : "Couldn’t confirm",
+      );
+      expect(due()).toHaveAttribute("datetime", original);
+      expect(screen.getByText("Overdue")).toBeVisible();
+    }
   },
 );

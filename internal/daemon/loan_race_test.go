@@ -73,7 +73,7 @@ func TestCompetingLoanWrites(t *testing.T) {
 	}, lending.ErrOnLoan)
 	closed := race(func(_ int, w *store.LoanWriter) (store.LoanChange, error) {
 		return w.Return(ctx, winner.ID, nil)
-	}, lending.ErrNoActiveLoan)
+	}, lending.ErrAlreadyReturned)
 	require.True(t, closed.ReturnedAt.Valid)
 	checkEvents(t, db, 2)
 
@@ -81,7 +81,7 @@ func TestCompetingLoanWrites(t *testing.T) {
 		_, err = writers[0].CheckOut(ctx, item, winner.MemberID, tomorrow)
 		require.NoError(t, err)
 	}
-	race(func(i int, w *store.LoanWriter) (store.LoanChange, error) {
+	active := race(func(i int, w *store.LoanWriter) (store.LoanChange, error) {
 		return w.CheckOut(ctx, items[i+4], winner.MemberID, tomorrow)
 	}, lending.ErrLoanLimit)
 	var count int
@@ -92,4 +92,14 @@ func TestCompetingLoanWrites(t *testing.T) {
 	)
 	require.Equal(t, lending.LoanLimit, count)
 	checkEvents(t, db, 7)
+
+	later := tomorrow.Add(24 * time.Hour)
+	extended := race(func(_ int, w *store.LoanWriter) (store.LoanChange, error) {
+		return w.Extend(ctx, active.ID, later)
+	}, lending.ErrInvalidDueDate)
+	require.Equal(t, later.UnixMicro(), extended.DueAt)
+	require.NoError(t, db.QueryRowContext(ctx,
+		"SELECT count(*) FROM lending_activity WHERE kind='EXTENDED' AND loan_id=?", active.ID,
+	).Scan(&count))
+	require.Equal(t, 1, count)
 }

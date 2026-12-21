@@ -16,13 +16,6 @@ func unimplemented(ctx context.Context) error {
 	return fmt.Errorf("%s.%s is not implemented", field.Object, field.Field.Name)
 }
 
-func (mutationResolver) ExtendLoan(
-	ctx context.Context,
-	_ model.ExtendLoanInput,
-) (model.ExtendLoanResult, error) {
-	return nil, unimplemented(ctx)
-}
-
 func (mutationResolver) UpdateEquipment(
 	ctx context.Context,
 	_ model.UpdateEquipmentInput,

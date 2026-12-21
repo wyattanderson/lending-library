@@ -98,12 +98,16 @@ test("open a member and page through their full borrowing history", async ({
   await expect(active.getByText("Overdue")).toBeVisible();
   await expect(history.getByText("Cordless drill")).toBeVisible();
   await history.getByRole("link", { name: "Angle grinder" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Loan details" }),
+  ).toBeVisible();
   await expect(page.getByText("Returned", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Back to member" }).click();
+  const back = page.getByRole("link", { name: "Back to member", exact: true });
+  await back.click();
   await history.getByRole("button", { name: "Next page" }).click();
   await history.getByRole("link", { name: "Toolbox" }).click();
   await expect(page.getByText("Loan ID · past-loan-10")).toBeVisible();
-  await page.getByRole("link", { name: "Back to member" }).click();
+  await back.click();
   await expect(history.getByText("Toolbox")).toBeVisible();
   await expect(active.getByText("Cordless drill")).toBeVisible();
   await page.reload();
@@ -438,4 +442,57 @@ test("keep a member with five open loans visible but unavailable", async ({
   await input.press("ArrowUp");
   await input.press("Enter");
   await expect(input).toHaveValue("Lucas Martin");
+});
+
+test("extend an overdue loan and follow the new date through the workshop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 810 });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Overdue 5" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Loans", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Cordless drill" }).click();
+  const extend = page.getByRole("button", { name: "Extend loan" });
+  const date = page.getByLabel("New due date");
+  await extend.click();
+  await date.fill("2099-01-02");
+  await page.getByRole("button", { name: "Save extension" }).click();
+  await expect(extend).toBeEnabled();
+  await expect(page.getByText("Jan 2, 2099")).toBeVisible();
+  await expect(page.getByText("Active", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Back to loans" }).click();
+  await expect(page).toHaveURL(/filter=OVERDUE/);
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cordless drill" })).toHaveCount(
+    0,
+  );
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Overdue 4" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Active loans 8" }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", {
+      name: /Marcus Chen extended the loan for Cordless drill until Jan 2, 2099/,
+    })
+    .click();
+  await page.getByRole("link", { name: "Cordless drill" }).click();
+  const current = page.getByRole("region", { name: "Current loan" });
+  await expect(current.getByText("Jan 2, 2099")).toBeVisible();
+  await extend.click();
+  await expect(date).toHaveAttribute("min", "2099-01-03");
+  await expect(date).toHaveValue("2099-01-09");
+  await page.getByRole("button", { name: "Save extension" }).click();
+  await expect(extend).toBeEnabled();
+  await expect(current.getByText("Jan 9, 2099")).toBeVisible();
+  await current.getByRole("link", { name: "Marcus Chen" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Loan details" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Marcus Chen" }).click();
+  await expect(
+    page.getByRole("region", { name: "Active loans" }).getByText("Jan 9, 2099"),
+  ).toBeVisible();
 });

@@ -8,7 +8,6 @@ import (
 	"github.com/wyattanderson/lending-library/internal/graph/model"
 	"github.com/wyattanderson/lending-library/internal/identity"
 	"github.com/wyattanderson/lending-library/internal/lending"
-	"github.com/wyattanderson/lending-library/internal/loader"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
@@ -90,21 +89,46 @@ func (r mutationResolver) ReturnLoan(
 		next = &value
 	}
 	change, err := r.loans.Return(ctx, loanID, next)
-	if errors.Is(err, lending.ErrNoActiveLoan) {
-		loan, err := loanByID(ctx, r.db).Load(ctx, loanID)
-		if errors.Is(err, loader.ErrNotFound) {
-			return notFound(id, "Loan not found."), nil
-		}
-		if err != nil {
-			return nil, err
-		}
+	return loanWriteResult(id, change, err)
+}
+
+func (r mutationResolver) ExtendLoan(
+	ctx context.Context, input model.ExtendLoanInput,
+) (model.ExtendLoanResult, error) {
+	loanID, err := identity.As[identity.LoanKind](input.LoanID)
+	if err != nil {
+		return notFound(input.LoanID, "Loan not found."), nil
+	}
+	change, err := r.loans.Extend(ctx, loanID, input.DueAt)
+	if errors.Is(err, lending.ErrInvalidDueDate) {
+		return &model.InvalidDueDateError{
+			Message: "Choose a future date later than the current due date.",
+		}, nil
+	}
+	return loanWriteResult(input.LoanID, change, err)
+}
+
+type existingLoanResult interface {
+	model.ReturnLoanResult
+	model.ExtendLoanResult
+}
+
+func loanWriteResult(
+	id identity.NodeID,
+	change store.LoanChange,
+	err error,
+) (existingLoanResult, error) {
+	if err == nil {
+		return loanChange(change), nil
+	}
+	if returned, ok := errors.AsType[*store.AlreadyReturnedError](err); ok {
 		return &model.LoanAlreadyReturnedError{
-			Loan:    loan,
+			Loan:    loanFromRow(returned.Loan),
 			Message: "This loan was already returned.",
 		}, nil
 	}
-	if err != nil {
-		return nil, err
+	if errors.Is(err, lending.ErrLoanNotFound) {
+		return notFound(id, "Loan not found."), nil
 	}
-	return loanChange(change), nil
+	return nil, err
 }

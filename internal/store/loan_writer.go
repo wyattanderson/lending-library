@@ -110,6 +110,45 @@ func (w *LoanWriter) CheckOut(
 	})
 }
 
+// AlreadyReturnedError carries the loan as seen under the write lock.
+type AlreadyReturnedError struct{ Loan Loan }
+
+func (e *AlreadyReturnedError) Error() string { return lending.ErrAlreadyReturned.Error() }
+func (e *AlreadyReturnedError) Unwrap() error { return lending.ErrAlreadyReturned }
+
+// A guarded return or extension missed. Only an extension can fail on
+// an active loan, when its new due time is too early.
+func (q *Queries) loanConflict(ctx context.Context, id identity.LoanID) error {
+	loan, err := q.GetLoan(ctx, id)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return lending.ErrLoanNotFound
+	case err != nil:
+		return err
+	case loan.ReturnedAt.Valid:
+		return &AlreadyReturnedError{Loan: loan}
+	default:
+		return lending.ErrInvalidDueDate
+	}
+}
+
+// Extend moves an active loan's due time forward, including overdue loans.
+func (w *LoanWriter) Extend(
+	ctx context.Context, id identity.LoanID, dueAt time.Time,
+) (LoanChange, error) {
+	return w.change(ctx, "EXTENDED", func(q *Queries, now int64) (Loan, error) {
+		due := dueAt.UnixMicro()
+		if due <= now {
+			return Loan{}, q.loanConflict(ctx, id)
+		}
+		loan, err := q.extendLoan(ctx, extendLoanParams{ID: id, DueAt: due})
+		if errors.Is(err, sql.ErrNoRows) {
+			return Loan{}, q.loanConflict(ctx, id)
+		}
+		return loan, err
+	})
+}
+
 // Return closes an active loan before optionally changing the item's condition.
 func (w *LoanWriter) Return(
 	ctx context.Context, id identity.LoanID, condition *string,
@@ -119,7 +158,7 @@ func (w *LoanWriter) Return(
 			ID: id, ReturnedAt: sql.NullInt64{Int64: now, Valid: true},
 		})
 		if errors.Is(err, sql.ErrNoRows) {
-			return Loan{}, lending.ErrNoActiveLoan
+			return Loan{}, q.loanConflict(ctx, id)
 		}
 		if err != nil {
 			return Loan{}, err

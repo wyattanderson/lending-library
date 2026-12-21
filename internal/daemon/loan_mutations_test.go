@@ -120,7 +120,7 @@ func TestLoanMutationRelay(t *testing.T) {
 	require.Equal(t, closed.Loan.ReturnedAt, back.LoanHistory.Edges[0].Node.ReturnedAt)
 
 	vars["condition"] = "SERVICEABLE"
-	again := mutate(giveBack, vars, "returnLoan", "LoansByIDs", "EquipmentByIDs", "MembersByIDs",
+	again := mutate(giveBack, vars, "returnLoan", "GetLoan", "EquipmentByIDs", "MembersByIDs",
 		"ActiveLoanCountsByMemberIDs", "HistoryByEquipmentIDs", "LoanCountsByEquipmentIDs")
 	require.Equal(t, "LoanAlreadyReturnedError", again.Type)
 	require.NotEmpty(t, again.Message)
@@ -281,7 +281,7 @@ func TestSerialLoanChanges(t *testing.T) {
 		"CurrentLoansByEquipmentIDs",
 		"GetOverview",
 		"returnLoan",
-		"LoansByIDs",
+		"GetLoan",
 	)
 	require.JSONEq(t, `{"data":{
 		"back":{
@@ -314,7 +314,10 @@ func TestLoanMutationRollback(t *testing.T) {
 	closed := run(map[string]any{"query": `mutation {
 		returnLoan(loanId:"lon_00000000000000000000000002",condition:UNDER_MAINTENANCE){__typename}
 	}`}, "returnLoan", "UpdateEquipment", "insertActivity")
-	for _, body := range []string{opened, closed} {
+	extended := run(map[string]any{"query": `mutation {
+		extendLoan(input:{loanId:"lon_00000000000000000000000002",dueAt:"2099-01-02T23:59:59Z"}){__typename}
+	}`}, "extendLoan", "insertActivity")
+	for _, body := range []string{opened, closed, extended} {
 		var response struct {
 			Errors []json.RawMessage
 			Data   json.RawMessage
@@ -329,4 +332,88 @@ func TestLoanMutationRollback(t *testing.T) {
 			loanCount activeLoanCount availableEquipmentCount equipmentUnderMaintenanceCount overdueLoanCount
 		} }`}, "GetOverview"))
 	checkEvents(t, db, 0)
+}
+
+func TestExtendLoanRelay(t *testing.T) {
+	_, run := workshopQuery(t, true)
+	const drill = "lon_00000000000000000000000002"
+	extend := func(id, dueAt string, queries ...string) string {
+		t.Helper()
+		vars := map[string]any{"input": map[string]string{"loanId": id, "dueAt": dueAt}}
+		return run(relayRequest(t, "LoanActionsExtendMutation", vars), queries...)
+	}
+
+	require.JSONEq(t, `{"data":{"extendLoan":{"__typename":"LoanChange",
+		"loan":{"id":"`+drill+`","dueAt":"`+due+`","isOverdue":false}}}}`,
+		extend(drill, due, "extendLoan", "insertActivity"))
+
+	for _, test := range []struct {
+		id, date, kind string
+		queries        []string
+	}{
+		{alexID, due, "NotFoundError", nil},
+		{"lon_00000000000000000000000009", due, "NotFoundError", []string{"extendLoan", "GetLoan"}},
+		{drill, due, "InvalidDueDateError", []string{"extendLoan", "GetLoan"}},
+		{drill, "2099-01-02T23:59:59.9990009Z", "InvalidDueDateError", []string{"extendLoan", "GetLoan"}},
+		{drill, "2099-01-01T00:00:00Z", "InvalidDueDateError", []string{"extendLoan", "GetLoan"}},
+		{"lon_00000000000000000000000003", due, "LoanAlreadyReturnedError", []string{
+			"extendLoan", "GetLoan", "EquipmentByIDs", "MembersByIDs", "ActiveLoanCountsByMemberIDs",
+			"CurrentLoansByEquipmentIDs", "HistoryByEquipmentIDs", "LoanCountsByEquipmentIDs",
+		}},
+	} {
+		body := extend(test.id, test.date, test.queries...)
+		var response struct {
+			Data struct {
+				ExtendLoan struct {
+					Type    string `json:"__typename"`
+					Message string
+					Loan    loanNode
+				}
+			}
+			Errors []json.RawMessage
+		}
+		require.NoError(t, json.Unmarshal([]byte(body), &response))
+		require.Empty(t, response.Errors, body)
+		result := response.Data.ExtendLoan
+		require.Equal(t, test.kind, result.Type, body)
+		require.NotEmpty(t, result.Message)
+		if test.kind == "LoanAlreadyReturnedError" {
+			require.Equal(t, test.id, result.Loan.ID)
+			require.NotNil(t, result.Loan.ReturnedAt)
+		}
+	}
+}
+
+func TestExtendOverdueLoan(t *testing.T) {
+	_, run := workshopQuery(t, false)
+	extend := func(date string, queries ...string) string {
+		t.Helper()
+		return run(map[string]any{"query": `mutation($dueAt:Time!){
+			extendLoan(input:{loanId:"lon_00000000000000000000000002",dueAt:$dueAt}){
+				__typename
+				... on LoanChange {
+					loan { dueAt status isOverdue }
+					activity { kind dueAt }
+					overview { activeLoanCount overdueLoanCount }
+				}
+			}
+		}`, "variables": map[string]string{"dueAt": date}}, queries...)
+	}
+	// Later than the original deadline, but still in the past.
+	require.JSONEq(t, `{"data":{"extendLoan":{"__typename":"InvalidDueDateError"}}}`,
+		extend("2000-01-01T00:00:00Z", "GetLoan"))
+	for _, date := range []string{due, "2099-01-02T23:59:59.999001Z"} {
+		require.JSONEq(t, `{"data":{"extendLoan":{"__typename":"LoanChange",
+			"loan":{"dueAt":"`+date+`","status":"ACTIVE","isOverdue":false},
+			"activity":{"kind":"EXTENDED","dueAt":"`+date+`"},
+			"overview":{"activeLoanCount":2,"overdueLoanCount":0}}}}`,
+			extend(date, "extendLoan", "insertActivity", "GetOverview"))
+	}
+	require.JSONEq(t, `{"data":{"overview":{"recentActivity":[
+		{"kind":"EXTENDED","dueAt":"2099-01-02T23:59:59.999001Z"},
+		{"kind":"EXTENDED","dueAt":"`+due+`"}
+	]},"loans":{"totalCount":0}}}`, run(map[string]any{"query": `{
+		overview { recentActivity { kind dueAt } }
+		loans(filter:OVERDUE) { totalCount }
+	}`}, "RecentActivity", "CountLoans"))
 }

@@ -170,7 +170,7 @@ function workshop() {
   function loanRecord(loan: Loan) {
     return { ...loan, equipment: equipmentItem(loan.equipment) };
   }
-  function change(loan: Loan, kind: "CHECKED_OUT" | "RETURNED") {
+  function change(loan: Loan, kind: "CHECKED_OUT" | "RETURNED" | "EXTENDED") {
     activity.unshift({
       id: `activity-${activity.length}`,
       kind,
@@ -184,6 +184,11 @@ function workshop() {
     __typename: "NotFoundError",
     message: "Record not found.",
     requestedId,
+  });
+  const alreadyReturned = (loan: Loan) => ({
+    __typename: "LoanAlreadyReturnedError",
+    message: "This loan was already returned.",
+    loan: loanRecord(loan),
   });
   return {
     loanLimit,
@@ -242,6 +247,23 @@ function workshop() {
       borrower.activeLoanCount++;
       return change(loan, "CHECKED_OUT");
     },
+    extendLoan: ({ input }: { input: { loanId: string; dueAt: string } }) => {
+      const loan = loans.find((entry) => entry.id === input.loanId);
+      if (!loan) return missing(input.loanId);
+      if (loan.returnedAt) return alreadyReturned(loan);
+      if (
+        !(
+          Date.parse(input.dueAt) > Math.max(Date.now(), Date.parse(loan.dueAt))
+        )
+      )
+        return {
+          __typename: "InvalidDueDateError",
+          message: "Choose a future date later than the current due date.",
+        };
+      loan.dueAt = input.dueAt;
+      loan.isOverdue = false;
+      return change(loan, "EXTENDED");
+    },
     returnLoan: ({
       loanId,
       condition,
@@ -251,12 +273,7 @@ function workshop() {
     }) => {
       const loan = loans.find((entry) => entry.id === loanId);
       if (!loan) return missing(loanId);
-      if (loan.returnedAt)
-        return {
-          __typename: "LoanAlreadyReturnedError",
-          message: "Loan already returned.",
-          loan: loanRecord(loan),
-        };
+      if (loan.returnedAt) return alreadyReturned(loan);
       loan.returnedAt = new Date().toISOString();
       loan.status = "RETURNED";
       loan.isOverdue = false;
