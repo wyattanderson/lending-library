@@ -33,6 +33,25 @@ The default database is `lending-library.db` in the repo root. Git ignores it
 and its SQLite sidecars. A fresh database is empty. The demo uses its own
 fixtures and leaves the SQLite database untouched.
 
+To try the service with sample data, run `mise run db:seed` before starting
+it. This applies the Atlas migrations and seeds an empty workshop with 250
+items in 12 categories, 80 members, 5,000 returns across three years, and 50
+active loans. At seed time, 10 loans are overdue. Try returning cordless drill
+`EQ-1042`, checking out its twin `EQ-1043`, or lending to Marcus Chen, who
+already has five loans.
+
+The task uses `LENDING_LIBRARY_DATABASE__PATH` or the default file. It refuses
+to replace existing workshop data unless you pass `--reset`. The reset and
+inserts run in one transaction and preserve Atlas migration history.
+
+```sh
+mise run db:seed -- --reset  # replace workshop data using the current time
+mise run db:seed -- --reset --as-of 2026-12-21T15:00:00Z
+```
+
+Use the same RFC3339 reference time to reproduce the same IDs and dates.
+The service still computes overdue status using its current clock.
+
 When running the binary directly, run `mise run db:migrate` first. The service
 opens an existing file relative to its working directory. Set
 `LENDING_LIBRARY_DATABASE__PATH` to override the path for both Atlas and the

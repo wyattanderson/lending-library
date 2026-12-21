@@ -34,6 +34,11 @@ run = "EDITOR=./internal/store/format-migration.sh atlas migrate diff --env loca
 description = "Create or migrate the local SQLite database"
 run = "atlas migrate apply --env local"
 
+[tasks."db:seed"]
+description = "Seed the local workshop with test data (pass -- --reset to replace existing data)"
+depends = ["db:migrate"]
+run = 'go run ./internal/seed --database-path "${LENDING_LIBRARY_DATABASE__PATH:-lending-library.db}"'
+
 [tasks."build:sqlc-cursors"]
 description = "Build the sqlc cursor plugin"
 run = "go build -o bin/sqlc-cursors ./internal/store/cursorgen"
