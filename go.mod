@@ -5,9 +5,9 @@ go 1.27.1
 require (
 	github.com/99designs/gqlgen v0.17.98
 	github.com/XSAM/otelsql v0.44.0
-	github.com/fxamacker/cbor/v2 v2.9.0
+	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/knadh/koanf/parsers/yaml v1.1.1
-	github.com/knadh/koanf/providers/cliflagv3 v1.1.1
+	github.com/knadh/koanf/providers/cliflagv3 v1.1.2
 	github.com/knadh/koanf/providers/env/v2 v2.0.2
 	github.com/knadh/koanf/providers/file v1.2.1
 	github.com/knadh/koanf/v2 v2.4.1
@@ -15,8 +15,8 @@ require (
 	github.com/rqlite/sql v0.0.0-20261016220845-5c0832fea6e1
 	github.com/sqlc-dev/plugin-sdk-go v1.23.0
 	github.com/stretchr/testify v1.12.1
-	github.com/urfave/cli/v3 v3.14.0
-	github.com/vektah/gqlparser/v2 v2.5.64
+	github.com/urfave/cli/v3 v3.16.0
+	github.com/vektah/gqlparser/v2 v2.5.67
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.48.0
