@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const tones = {
@@ -28,14 +28,13 @@ export function StatusBadge({ statusLabel, status, tone }: Status) {
 export function DetailHeader({
   art,
   name,
-  statusLabel,
   status,
-  tone,
   className,
   children,
-}: Status & {
+}: {
   art: string;
   name: string;
+  status: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
@@ -45,7 +44,16 @@ export function DetailHeader({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <h1 className="wrap-anywhere">{name}</h1>
-          <StatusBadge statusLabel={statusLabel} status={status} tone={tone} />
+          <Suspense
+            fallback={
+              <span
+                aria-hidden
+                className="h-7 w-24 rounded-full bg-border motion-safe:animate-pulse"
+              />
+            }
+          >
+            {status}
+          </Suspense>
         </div>
         <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">
           {children}

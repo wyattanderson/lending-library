@@ -1,18 +1,26 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { useState } from "react";
-import { graphql, useLazyLoadQuery, useRefetchableFragment } from "react-relay";
+import { Suspense, useState } from "react";
+import {
+  graphql,
+  useFragment,
+  useLazyLoadQuery,
+  useRefetchableFragment,
+} from "react-relay";
 import membersArt from "@/art/members.svg";
 import { LoanTable } from "@/components/LoanTable";
 import { pageSearch } from "@/components/Pagination";
 import {
   LoanSection,
+  LoanSectionSkeleton,
   LoanHeading,
   LoanHistory,
   LoanError,
 } from "@/components/LoanSections";
-import { DetailHeader } from "@/components/DetailHeader";
+import { DetailHeader, StatusBadge } from "@/components/DetailHeader";
 import type { membersDetailQuery } from "./__generated__/membersDetailQuery.graphql";
+import type { members_status$key } from "./__generated__/members_status.graphql";
+import type { members_activeSection$key } from "./__generated__/members_activeSection.graphql";
 import type { members_active$key } from "./__generated__/members_active.graphql";
 import type { members_history$key } from "./__generated__/members_history.graphql";
 import type { membersHistoryQuery } from "./__generated__/membersHistoryQuery.graphql";
@@ -40,8 +48,8 @@ function MemberDetail() {
           ... on Member @alias(as: "member") {
             id
             name
-            status
-            activeLoanCount
+            ...members_status
+            ...members_activeSection
             ...members_active @defer
             ...members_history @defer
           }
@@ -69,9 +77,7 @@ function MemberDetail() {
           <DetailHeader
             art={membersArt}
             name={member.name}
-            statusLabel="Membership status"
-            status={member.status === "ACTIVE" ? "Active" : "Suspended"}
-            tone={member.status === "ACTIVE" ? "green" : "red"}
+            status={<MemberStatus member={member} />}
           >
             Member ID · {member.id}
           </DetailHeader>
@@ -79,9 +85,9 @@ function MemberDetail() {
             key={member.id}
             className="grid items-start gap-6 lg:grid-cols-[1fr_1.75fr]"
           >
-            <LoanSection view="active" count={member.activeLoanCount}>
-              <ActiveLoans member={member} />
-            </LoanSection>
+            <Suspense fallback={<LoanSectionSkeleton view="active" />}>
+              <ActiveLoanSection member={member} />
+            </Suspense>
             <LoanSection view="history" after={after}>
               <History member={member} initialAfter={initialAfter} />
             </LoanSection>
@@ -89,6 +95,44 @@ function MemberDetail() {
         </>
       )}
     </>
+  );
+}
+
+function MemberStatus({ member }: { member: members_status$key }) {
+  const { status } = useFragment(
+    graphql`
+      fragment members_status on Member @throwOnFieldError {
+        status
+      }
+    `,
+    member,
+  );
+  return (
+    <StatusBadge
+      statusLabel="Membership status"
+      status={status === "ACTIVE" ? "Active" : "Suspended"}
+      tone={status === "ACTIVE" ? "green" : "red"}
+    />
+  );
+}
+
+function ActiveLoanSection({
+  member,
+}: {
+  member: members_activeSection$key & members_active$key;
+}) {
+  const { activeLoanCount } = useFragment<members_activeSection$key>(
+    graphql`
+      fragment members_activeSection on Member @throwOnFieldError {
+        activeLoanCount
+      }
+    `,
+    member,
+  );
+  return (
+    <LoanSection view="active" count={activeLoanCount}>
+      <ActiveLoans member={member} />
+    </LoanSection>
   );
 }
 

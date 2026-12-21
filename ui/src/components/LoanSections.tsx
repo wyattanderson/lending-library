@@ -41,21 +41,29 @@ export function LoanSection({
           <LoanError view={view} onRetry={() => setAttempt(attempt + 1)} />
         )}
       >
-        <Suspense
-          fallback={
-            <div className="panel">
-              <LoanHeading view={view} count={count} />
-              <span className="sr-only" role="status">
-                Loading {title.toLowerCase()}…
-              </span>
-              <LoanTableSkeleton view={view} rows={count ?? 4} />
-            </div>
-          }
-        >
+        <Suspense fallback={<LoanSectionSkeleton view={view} count={count} />}>
           {children}
         </Suspense>
       </CatchBoundary>
     </section>
+  );
+}
+
+export function LoanSectionSkeleton({
+  view,
+  count,
+}: {
+  view: keyof typeof loanTitles;
+  count?: number;
+}) {
+  return (
+    <div className="panel">
+      <LoanHeading view={view} count={count} />
+      <span className="sr-only" role="status">
+        Loading {loanTitles[view].toLowerCase()}…
+      </span>
+      <LoanTableSkeleton view={view} rows={count ?? 4} />
+    </div>
   );
 }
 

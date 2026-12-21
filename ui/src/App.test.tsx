@@ -272,6 +272,41 @@ it("treats an equipment ID as missing on a direct visit to a member page", async
   ).toBeVisible();
 });
 
+it.each([
+  ["Marcus Chen", "Member ID · member-0", "Membership status", "Active"],
+  ["Cordless drill", "Equipment ID · equipment-0", "Availability", "On loan"],
+])(
+  "shows the cached identity of %s from a loan before its status arrives",
+  async (name, id, label, status) => {
+    const user = userEvent.setup();
+    renderApp("/loans/loan-0");
+    const link = await screen.findByRole("link", { name });
+    const initial = deferredResponse();
+    const sections = deferredResponse();
+    server.use(
+      http.post("*/graphql", async ({ request }) => {
+        await initial.response;
+        return workshopResponse(request, () => sections.response);
+      }),
+    );
+
+    try {
+      await user.click(link);
+      expect(await screen.findByRole("heading", { name })).toBeVisible();
+      expect(screen.getByText(id)).toBeVisible();
+      expect(screen.queryByText(label)).not.toBeInTheDocument();
+
+      initial.release();
+      expect(await screen.findByText(label)).toBeInTheDocument();
+      expect(screen.getByText(status)).toBeVisible();
+      expect(screen.getByText(/Loading .*history…/)).toBeInTheDocument();
+    } finally {
+      initial.release();
+      sections.release();
+    }
+  },
+);
+
 it("shows cached member details while each loan section loads", async () => {
   const user = userEvent.setup();
   renderApp();

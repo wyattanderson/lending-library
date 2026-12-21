@@ -4,7 +4,7 @@ import { graphql, useLazyLoadQuery } from "react-relay";
 import clipboard from "@/art/clipboard.svg";
 import members from "@/art/members.svg";
 import tools from "@/art/tools.svg";
-import { DetailHeader } from "@/components/DetailHeader";
+import { DetailHeader, StatusBadge } from "@/components/DetailHeader";
 import { LoanActions } from "@/components/LoanActions";
 import { pageSearch } from "@/components/Pagination";
 import { equipmentFilters, type EquipmentFilters } from "@/lib/equipment";
@@ -140,8 +140,12 @@ function LoanDetail() {
         <DetailHeader
           art={clipboard}
           name="Loan details"
-          statusLabel="Loan status"
-          {...loanStatus(loan.returnedAt, loan.isOverdue)}
+          status={
+            <StatusBadge
+              statusLabel="Loan status"
+              {...loanStatus(loan.returnedAt, loan.isOverdue)}
+            />
+          }
           className="mb-0"
         >
           Loan ID · {loan.id}
