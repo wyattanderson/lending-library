@@ -7,11 +7,12 @@ import (
 
 	"github.com/99designs/gqlgen/graphql"
 
-	"github.com/wyattanderson/lending-library/internal/graph/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/identity"
+	"github.com/wyattanderson/lending-library/internal/framework/loader"
+	"github.com/wyattanderson/lending-library/internal/framework/relay"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
-	"github.com/wyattanderson/lending-library/internal/identity"
 	"github.com/wyattanderson/lending-library/internal/lending"
-	"github.com/wyattanderson/lending-library/internal/loader"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
@@ -21,21 +22,21 @@ func (r *resolverRoot) Member() MemberResolver { return memberResolver{r} }
 
 func memberFromRow(row store.Member) *model.Member {
 	return &model.Member{
-		RelayNode: model.NewRelayNode(row.ID),
-		Name:      row.Name,
-		Status:    model.MemberStatus(row.Status),
+		Record: relay.NewRecord(row.ID),
+		Name:   row.Name,
+		Status: model.MemberStatus(row.Status),
 	}
 }
 
 var memberByID = loader.NewIndexed(
 	(*store.Queries).MembersByIDs,
-	func(row store.Member) (identity.MemberID, *model.Member) {
+	func(row store.Member) (lending.MemberID, *model.Member) {
 		return row.ID, memberFromRow(row)
 	},
 )
 
 func (r queryResolver) Member(ctx context.Context, id identity.NodeID) (*model.Member, error) {
-	member, err := LoadByNodeID(ctx, id, memberByID(ctx, r.db).Load)
+	member, err := relay.LoadByNodeID(ctx, id, memberByID(ctx, r.db).Load)
 	if errors.Is(err, loader.ErrNotFound) {
 		return nil, nil
 	}
@@ -48,12 +49,12 @@ func (queryResolver) LoanLimit(context.Context) (int32, error) {
 
 var activeLoanCountByMember = loader.NewIndexed(
 	(*store.Queries).ActiveLoanCountsByMemberIDs,
-	func(row store.ActiveLoanCountsByMemberIDsRow) (identity.MemberID, int64) {
+	func(row store.ActiveLoanCountsByMemberIDsRow) (lending.MemberID, int64) {
 		return row.MemberID, row.ActiveLoanCount
 	},
 )
 
-func memberKey(m *model.Member) identity.MemberID { return m.DBID }
+func memberKey(m *model.Member) lending.MemberID { return m.DBID }
 
 var activeLoanCount = batch.Value(activeLoanCountByMember, memberKey)
 
@@ -71,7 +72,7 @@ func (r queryResolver) Members(
 	first int32,
 	after *store.ListMembersCursor,
 ) (*model.MemberConnection, error) {
-	limit, err := pageLimit(first)
+	limit, err := relay.PageLimit(first)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +113,7 @@ func (r queryResolver) Members(
 		byID.Prime(row.ID, member)
 		return member
 	}
-	conn.Edges, conn.PageInfo, err = forwardEdges(
+	conn.Edges, conn.PageInfo, err = relay.ForwardEdges(
 		rows,
 		first,
 		after,
@@ -126,12 +127,12 @@ func (r queryResolver) Members(
 }
 
 // A search term that isn't a member ID can still match a name.
-func parseMemberID(text string) *identity.MemberID {
+func parseMemberID(text string) *lending.MemberID {
 	var node identity.NodeID
 	if err := node.UnmarshalGQL(text); err != nil {
 		return nil
 	}
-	id, err := identity.As[identity.MemberKind](node)
+	id, err := identity.As[lending.MemberKind](node)
 	if err != nil {
 		return nil
 	}

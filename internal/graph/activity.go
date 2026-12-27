@@ -5,10 +5,11 @@ import (
 	"errors"
 	"time"
 
-	"github.com/wyattanderson/lending-library/internal/graph/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/loader"
+	"github.com/wyattanderson/lending-library/internal/framework/relay"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
-	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/loader"
+	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
@@ -18,7 +19,7 @@ func (r *resolverRoot) LendingActivity() LendingActivityResolver { return activi
 
 func activityFromRow(row store.LendingActivity) *model.LendingActivity {
 	return &model.LendingActivity{
-		RelayNode:  model.NewRelayNode(row.ID),
+		Record:     relay.NewRecord(row.ID),
 		LoanID:     row.LoanID,
 		Kind:       model.LendingActivityKind(row.Kind),
 		OccurredAt: time.UnixMicro(row.OccurredAt).UTC(),
@@ -28,12 +29,12 @@ func activityFromRow(row store.LendingActivity) *model.LendingActivity {
 
 var activityByID = loader.NewIndexed(
 	(*store.Queries).ActivitiesByIDs,
-	func(row store.LendingActivity) (identity.LendingActivityID, *model.LendingActivity) {
+	func(row store.LendingActivity) (lending.ActivityID, *model.LendingActivity) {
 		return row.ID, activityFromRow(row)
 	},
 )
 
-var activityLoan = batch.By(loanByID, func(event *model.LendingActivity) identity.LoanID {
+var activityLoan = batch.By(loanByID, func(event *model.LendingActivity) lending.LoanID {
 	return event.LoanID
 })
 

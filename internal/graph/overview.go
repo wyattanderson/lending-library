@@ -6,9 +6,10 @@ import (
 
 	"github.com/99designs/gqlgen/graphql"
 
+	"github.com/wyattanderson/lending-library/internal/framework/identity"
+	"github.com/wyattanderson/lending-library/internal/framework/loader"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
-	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/loader"
+	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
@@ -16,7 +17,7 @@ type overviewResolver struct{ *resolverRoot }
 
 func (r *resolverRoot) WorkshopOverview() WorkshopOverviewResolver { return overviewResolver{r} }
 
-type overviewID = identity.ID[identity.WorkshopOverviewKind]
+type overviewID = identity.ID[lending.WorkshopOverviewKind]
 
 // An activity-only selection can resolve the singleton without reading counts.
 // Keep that projection separate so an alias requesting counts always sees them.
@@ -45,7 +46,7 @@ var overviews = loader.New(
 			return nil, nil
 		}
 		overview := &model.WorkshopOverview{
-			ID: identity.SingletonID[identity.WorkshopOverviewKind](),
+			ID: identity.SingletonID[lending.WorkshopOverviewKind](),
 		}
 		if source.counts {
 			row, err := source.db.GetOverview(ctx, loanAsOf(ctx))

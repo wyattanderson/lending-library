@@ -3,16 +3,16 @@ package graph
 import (
 	"context"
 
-	"github.com/wyattanderson/lending-library/internal/graph/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/loader"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
-	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/loader"
+	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 func (p loanPage) activeByMember(
 	ctx context.Context,
-	ids []identity.MemberID,
+	ids []lending.MemberID,
 ) ([]store.Loan, error) {
 	params := store.ActiveLoansByMemberIDsParams{Ids: ids, PageSize: p.limit}
 	if p.hasAfter {
@@ -23,7 +23,7 @@ func (p loanPage) activeByMember(
 
 func (p loanPage) historyByMember(
 	ctx context.Context,
-	ids []identity.MemberID,
+	ids []lending.MemberID,
 ) ([]store.Loan, error) {
 	params := store.HistoryByMemberIDsParams{Ids: ids, PageSize: p.limit}
 	if p.hasAfter {
@@ -32,14 +32,14 @@ func (p loanPage) historyByMember(
 	return p.db.HistoryByMemberIDs(ctx, params)
 }
 
-func loanMember(row store.Loan) identity.MemberID { return row.MemberID }
+func loanMember(row store.Loan) lending.MemberID { return row.MemberID }
 
 var (
 	activeLoansByMember = loader.NewGrouped(loanPage.activeByMember, loanMember)
 	historyByMember     = loader.NewGrouped(loanPage.historyByMember, loanMember)
 	loanCountByMember   = loader.NewIndexed(
 		(*store.Queries).LoanCountsByMemberIDs,
-		func(row store.LoanCountsByMemberIDsRow) (identity.MemberID, int64) {
+		func(row store.LoanCountsByMemberIDsRow) (lending.MemberID, int64) {
 			return row.MemberID, row.Total
 		},
 	)

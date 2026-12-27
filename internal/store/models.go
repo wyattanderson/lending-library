@@ -7,41 +7,41 @@ package store
 import (
 	"database/sql"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 type Category struct {
-	ID   identity.CategoryID
+	ID   lending.CategoryID
 	Name string
 }
 
 type Equipment struct {
-	ID         identity.EquipmentID
+	ID         lending.EquipmentID
 	AssetTag   string
 	Name       string
-	CategoryID identity.CategoryID
+	CategoryID lending.CategoryID
 	Condition  string
 }
 
 type LendingActivity struct {
-	ID         identity.LendingActivityID
-	LoanID     identity.LoanID
+	ID         lending.ActivityID
+	LoanID     lending.LoanID
 	Kind       string
 	OccurredAt int64
 	DueAt      int64
 }
 
 type Loan struct {
-	ID           identity.LoanID
-	EquipmentID  identity.EquipmentID
-	MemberID     identity.MemberID
+	ID           lending.LoanID
+	EquipmentID  lending.EquipmentID
+	MemberID     lending.MemberID
 	CheckedOutAt int64
 	DueAt        int64
 	ReturnedAt   sql.NullInt64
 }
 
 type Member struct {
-	ID     identity.MemberID
+	ID     lending.MemberID
 	Name   string
 	Status string
 }

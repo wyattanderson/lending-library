@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/wyattanderson/lending-library/internal/framework/identity"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
-	"github.com/wyattanderson/lending-library/internal/identity"
 	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
@@ -25,11 +25,11 @@ func notFound(id identity.NodeID, message string) *model.NotFoundError {
 func (r mutationResolver) CheckOutEquipment(
 	ctx context.Context, input model.CheckOutEquipmentInput,
 ) (model.CheckOutEquipmentResult, error) {
-	itemID, err := identity.As[identity.EquipmentKind](input.EquipmentID)
+	itemID, err := identity.As[lending.EquipmentKind](input.EquipmentID)
 	if err != nil {
 		return notFound(input.EquipmentID, "Equipment not found."), nil
 	}
-	memberID, err := identity.As[identity.MemberKind](input.MemberID)
+	memberID, err := identity.As[lending.MemberKind](input.MemberID)
 	if err != nil {
 		return notFound(input.MemberID, "Member not found."), nil
 	}
@@ -79,7 +79,7 @@ func (r mutationResolver) CheckOutEquipment(
 func (r mutationResolver) ReturnLoan(
 	ctx context.Context, id identity.NodeID, condition *model.EquipmentCondition,
 ) (model.ReturnLoanResult, error) {
-	loanID, err := identity.As[identity.LoanKind](id)
+	loanID, err := identity.As[lending.LoanKind](id)
 	if err != nil {
 		return notFound(id, "Loan not found."), nil
 	}
@@ -95,7 +95,7 @@ func (r mutationResolver) ReturnLoan(
 func (r mutationResolver) ExtendLoan(
 	ctx context.Context, input model.ExtendLoanInput,
 ) (model.ExtendLoanResult, error) {
-	loanID, err := identity.As[identity.LoanKind](input.LoanID)
+	loanID, err := identity.As[lending.LoanKind](input.LoanID)
 	if err != nil {
 		return notFound(input.LoanID, "Loan not found."), nil
 	}

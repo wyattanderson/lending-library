@@ -7,10 +7,12 @@ import (
 
 	"github.com/99designs/gqlgen/graphql"
 
-	"github.com/wyattanderson/lending-library/internal/graph/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/identity"
+	"github.com/wyattanderson/lending-library/internal/framework/loader"
+	"github.com/wyattanderson/lending-library/internal/framework/relay"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
-	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/loader"
+	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
@@ -20,7 +22,7 @@ func (r *resolverRoot) Loan() LoanResolver { return loanResolver{r} }
 
 func loanFromRow(row store.Loan) *model.Loan {
 	loan := &model.Loan{
-		RelayNode:    model.NewRelayNode(row.ID),
+		Record:       relay.NewRecord(row.ID),
 		EquipmentID:  row.EquipmentID,
 		MemberID:     row.MemberID,
 		CheckedOutAt: time.UnixMicro(row.CheckedOutAt).UTC(),
@@ -37,16 +39,16 @@ func loanFromRow(row store.Loan) *model.Loan {
 
 var loanByID = loader.NewIndexed(
 	(*store.Queries).LoansByIDs,
-	func(row store.Loan) (identity.LoanID, *model.Loan) {
+	func(row store.Loan) (lending.LoanID, *model.Loan) {
 		return row.ID, loanFromRow(row)
 	},
 )
 
-var borrower = batch.By(memberByID, func(l *model.Loan) identity.MemberID {
+var borrower = batch.By(memberByID, func(l *model.Loan) lending.MemberID {
 	return l.MemberID
 })
 
-var loanEquipment = batch.By(equipmentByID, func(l *model.Loan) identity.EquipmentID {
+var loanEquipment = batch.By(equipmentByID, func(l *model.Loan) lending.EquipmentID {
 	return l.EquipmentID
 })
 
@@ -68,7 +70,7 @@ func (loanResolver) IsOverdue(ctx context.Context, loan *model.Loan) (bool, erro
 }
 
 func (r queryResolver) Loan(ctx context.Context, id identity.NodeID) (*model.Loan, error) {
-	loan, err := LoadByNodeID(ctx, id, loanByID(ctx, r.db).Load)
+	loan, err := relay.LoadByNodeID(ctx, id, loanByID(ctx, r.db).Load)
 	if errors.Is(err, loader.ErrNotFound) {
 		return nil, nil
 	}

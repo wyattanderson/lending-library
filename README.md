@@ -26,6 +26,33 @@ mise run lint          # lint Go source
 mise run check         # build and run routine Go and frontend checks
 ```
 
+## Server boundaries
+
+The reusable Go packages live in [internal/framework](internal/framework).
+They can import one another and external dependencies. A depguard rule in
+[golangci-lint](.golangci.yaml) prevents imports back into the application,
+including from framework tests. Tests that exercise the generated workshop
+schema live alongside the application.
+
+| Concern | Framework | Lending Library |
+| --- | --- | --- |
+| Identity | `identity.ID[K]`, SQL encoding and global node IDs | [Kinds and prefixes](internal/lending/kinds.go), borrowing rules |
+| Storage | Instrumented SQLite connections, cursor plugin | [Schema, migrations, queries and writes](internal/store), [seed data](internal/seed) |
+| GraphQL | gqlgen hooks, Relay records, connections and refetch registry | [Schema](graph/schema.graphql), [generated models and resolvers](internal/graph) |
+| Data loading | Operation caches and sibling batching | Typed queries, conversions and relationship declarations beside each resolver |
+| Service | CLI, configuration, HTTP, persisted queries, tracing and Fx lifecycle | [Service name, assets and provider wiring](internal/daemon/module.go) |
+
+At startup the application supplies a `service.App`. Its Fx module builds
+the store from the framework's `*sql.DB` and provides a
+`graphql.ExecutableSchema`. The [GraphQL module](internal/graph/module.go)
+registers the typed refetch loaders. The service name determines the default
+database file, environment prefix and trace service name.
+
+At generation time [sqlc.yaml](sqlc.yaml) supplies the Go package and the
+import path for the application's ID kinds. The [generator entry point](internal/graph/generate/main.go)
+passes the sqlc package path to `graphgen.Generate`. Keep schema bindings in
+[gqlgen.yml](gqlgen.yml) and generated code in the application.
+
 ## SQLite
 
 `mise run run` applies pending Atlas migrations before starting the service.
@@ -74,8 +101,8 @@ new migrations for sqlc before Atlas computes the checksum. After manually
 editing an unapplied migration, run `mise exec -- atlas migrate hash --env local`.
 
 The workshop tables use `WITHOUT ROWID`. Supply a ULID on insert, for example
-`identity.LoanID(ulid.Make())`. SQLite stores the 16 raw bytes. The generated
-queries use [model-specific IDs](internal/identity/kinds.go) for primary and
+`lending.LoanID(ulid.Make())`. SQLite stores the 16 raw bytes. The generated
+queries use [model-specific IDs](internal/lending/kinds.go) for primary and
 foreign keys, with pointers for optional filters and cursors. `String()`
 returns the canonical ULID without a prefix. Timestamps are Unix microseconds.
 Pass the same `AsOf` to page and count queries for a consistent overdue cutoff.
@@ -315,38 +342,38 @@ Flags override environment variables, which override the file. Set
 
 After editing [the shared schema](graph/schema.graphql) or changing store IDs,
 run `mise run generate:graphql`. This runs sqlc first, then uses the
-[gqlgen model hooks](internal/graph/generate/main.go) to generate the server
+[gqlgen model hooks](internal/framework/graphgen/models.go) to generate the server
 and models. Commit the updated generated files together.
 
 For each GraphQL `Node` with a same-named sqlc struct, the generator reads
-the kind from its `ID` field and embeds `model.RelayNode[K]`. Use
-`RelayNode: model.NewRelayNode(row.ID)` in the conversion function. The
+the kind from its `ID` field and embeds `relay.Record[K]`. Use
+`Record: relay.NewRecord(row.ID)` in the conversion function. The
 GraphQL `id` field derives its prefixed ULID
 from that value. Other typed IDs on the row, such as `Loan.MemberID`,
 stay available to Go resolvers without appearing in the GraphQL schema.
 
 GraphQL IDs contain a nonempty prefix, an underscore, and a ULID. Parsing
-doesn't require a registry. Use `identity.As[identity.EquipmentKind](id)`
+doesn't require a registry. Use `identity.As[lending.EquipmentKind](id)`
 to check the prefix and recover a typed ID, or pass a typed loader to
-`graph.LoadByNodeID(ctx, id, loader.Load)` to infer the kind.
+`relay.LoadByNodeID(ctx, id, loader.Load)` to infer the kind.
 
 Keep each model's converter, batch query and resolvers together, as in
 [category.go](internal/graph/category.go). For queries returning at most one
 row per key, pass the sqlc method and a row-to-key/value function to
-[`loader.NewIndexed`](internal/loader/loader.go). Use `loader.NewGrouped` for
+[`loader.NewIndexed`](internal/framework/loader/loader.go). Use `loader.NewGrouped` for
 ordered rows per key, including keys with no results. Register a node's
-Relay refetch path with `provideNode` in the
+Relay refetch path with `relay.ProvideNode` in the
 [GraphQL module](internal/graph/module.go). Fx builds the prefix index at
 startup. Each operation creates only the loaders it uses.
 
 ### Batching through lists and Relay connections
 
-The [gqlgen adapter](internal/graph/batch/gqlgen.go) groups the visible
+The [gqlgen adapter](internal/framework/batch/gqlgen.go) groups the visible
 parents of a selected field. For example, [Loan.equipment](internal/graph/loan.go)
 uses the equipment loader with a key extracted from each loan.
 
 ```go
-var loanEquipment = batch.By(equipmentByID, func(l *model.Loan) identity.EquipmentID {
+var loanEquipment = batch.By(equipmentByID, func(l *model.Loan) lending.EquipmentID {
     return l.EquipmentID
 })
 
@@ -370,13 +397,13 @@ in five SQL statements. Omitting the equipment fragment leaves three.
 gqlgen still handles fragments, aliases, deferred responses and error paths.
 
 Groups follow field occurrences within one operation. The [gqlgen integration
-test](internal/graph/batch/integration_test.go) checks the actual keys sent to
+test](internal/graph/batch_integration_test.go) checks the actual keys sent to
 the loader. For example, two aliased lists containing A/B and B/C issue two
 fetches. Whichever list runs first reserves B, even if B has no matching row.
 Each query takes up to 500 distinct keys. Include every argument affecting
 the lookup in the loader source.
 
-Declare each [relationship](internal/graph/batch/batch.go) once. Two fields
+Declare each [relationship](internal/framework/batch/batch.go) once. Two fields
 can use the same loader with different keys in one resolver. For example,
 looking up a kit's primary items A/B and backups B/C computes both sets and
 fetches B once. Only the returned relationship supplies the next group.
@@ -397,7 +424,7 @@ var currentLoan = batch.By(currentLoanByEquipment, equipmentKey).
 Checks receive the operation context and each parent before key extraction,
 including on cache hits. A false result skips the lookup and returns the
 field's zero value. An error follows that parent's GraphQL path. The
-[relationship tests](internal/graph/batch/relationship_test.go) check both
+[relationship tests](internal/graph/batch_relationship_test.go) check both
 the response and the keys sent to the data source.
 
 Each top-level mutation gets a fresh scope. The adapter discards pre-write
@@ -408,18 +435,18 @@ from their factories again.
 ### Pagination
 
 For forward connections, `mise run generate:sql` builds the
-[cursor plugin](internal/store/cursorgen) and runs it alongside sqlc's Go
-generator. The [gqlgen hook](internal/graph/generate/cursors.go) binds a root
+[cursor plugin](internal/framework/cmd/sqlc-cursors) and runs it alongside sqlc's Go
+generator. The [gqlgen hook](internal/framework/graphgen/cursors.go) binds a root
 connection's `after: String` argument to the cursor generated for
 `List<FieldName>`. For example, `Query.members` receives
 `*store.ListMembersCursor`. Nested fields returning the same connection
 share the root cursor type, so loan histories accept `*store.ListLoansCursor`.
 The schema and Relay variables still use strings.
 
-gqlgen decodes the [cursor](internal/pagination/cursor.go) and checks the
+gqlgen decodes the [cursor](internal/framework/pagination/cursor.go) and checks the
 node kind before calling the resolver. In [members](internal/graph/member.go),
 `params.SetAfter(*after)` copies its typed keys into the SQL parameters.
-Pass `store.Member.ListMembersCursor` to `forwardEdges` to produce the
+Pass `store.Member.ListMembersCursor` to `relay.ForwardEdges` to produce the
 matching cursor from each visible row.
 
 For [nested loan pages](internal/graph/loan_page.go), the loader source includes
@@ -439,13 +466,13 @@ bindings, so `checked_out_at` can bind to `after_time`. The `SELECT` with
 `mise run db:check` rebuilds the plugin and checks the generated adapters.
 
 The generator aliases standard Relay edges such as `MemberEdge` to
-`model.Edge[Member]`. The [connection helpers](internal/graph/connection.go)
+`relay.Edge[Member]`. The [connection helpers](internal/framework/relay/forward.go)
 use one extra row to detect the next page, encode each visible cursor as
 URL-safe base64 over CBOR, and reuse the first and last strings in `PageInfo`.
 
 Nodes without a matching row keep an `identity.NodeID` field. For a
 singleton, use the zero ULID in its own namespace, for example
-`model.WorkshopOverview{ID: identity.SingletonID[identity.WorkshopOverviewKind]()}`.
+`model.WorkshopOverview{ID: identity.SingletonID[lending.WorkshopOverviewKind]()}`.
 
 ## Local tracing
 

@@ -7,13 +7,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 func addEquipment(t *testing.T, db *sql.DB) {
 	t.Helper()
-	other := identity.CategoryID{15: 1}
+	other := lending.CategoryID{15: 1}
 	_, err := db.ExecContext(
 		t.Context(),
 		"INSERT INTO categories (id,name) VALUES (?, 'Kits')",
@@ -26,8 +26,8 @@ func addEquipment(t *testing.T, db *sql.DB) {
 			(?, 'EQ-B', 'Drill', zeroblob(16), 'SERVICEABLE'),
 			(?, 'EQ-C', 'Drill', ?, 'SERVICEABLE'),
 			(?, 'EQ-D', 'Drill', zeroblob(16), 'UNDER_MAINTENANCE')`,
-		identity.EquipmentID{15: 2}, identity.EquipmentID{15: 3},
-		identity.EquipmentID{15: 4}, other, identity.EquipmentID{15: 5})
+		lending.EquipmentID{15: 2}, lending.EquipmentID{15: 3},
+		lending.EquipmentID{15: 4}, other, lending.EquipmentID{15: 5})
 	require.NoError(t, err)
 }
 
@@ -46,7 +46,7 @@ func TestEquipmentFiltersAndPagination(t *testing.T) {
 		t.Helper()
 		return run(body, "ListEquipment", "CountEquipment", "CurrentLoansByEquipmentIDs")
 	}
-	boundary, err := (store.Equipment{ID: identity.EquipmentID{15: 2}, Name: "Drill"}).ListEquipmentCursor().
+	boundary, err := (store.Equipment{ID: lending.EquipmentID{15: 2}, Name: "Drill"}).ListEquipmentCursor().
 		Encode()
 	require.NoError(t, err)
 	require.JSONEq(t, `{"data":{"equipment":{"totalCount":2,
@@ -57,10 +57,10 @@ func TestEquipmentFiltersAndPagination(t *testing.T) {
 	// Checking out the boundary item must not skip the other drill with the same name.
 	_, err = db.ExecContext(t.Context(), `
 		INSERT INTO loans (id,equipment_id,member_id,checked_out_at,due_at) VALUES (?, ?, ?, 6, 7)`,
-		identity.LoanID{15: 4}, identity.EquipmentID{15: 2}, identity.MemberID{15: 3})
+		lending.LoanID{15: 4}, lending.EquipmentID{15: 2}, lending.MemberID{15: 3})
 	require.NoError(t, err)
 	body["variables"] = map[string]string{"after": boundary}
-	last, err := (store.Equipment{ID: identity.EquipmentID{15: 3}, Name: "Drill"}).ListEquipmentCursor().
+	last, err := (store.Equipment{ID: lending.EquipmentID{15: 3}, Name: "Drill"}).ListEquipmentCursor().
 		Encode()
 	require.NoError(t, err)
 	require.JSONEq(t, `{"data":{"equipment":{"totalCount":1,
@@ -81,7 +81,7 @@ func TestEquipmentBatches(t *testing.T) {
 	db, run := workshopQuery(t, false)
 	addEquipment(t, db)
 	_, err := db.ExecContext(t.Context(), "UPDATE loans SET member_id = ? WHERE id = ?",
-		identity.MemberID{15: 3}, identity.LoanID{15: 1})
+		lending.MemberID{15: 3}, lending.LoanID{15: 1})
 	require.NoError(t, err)
 	require.JSONEq(t, `{"data":{"equipment":{"edges":[
 		{"node":{"availability":"ON_LOAN","category":{"name":"Tools"},"loan":{
@@ -185,7 +185,7 @@ func TestEquipmentRelay(t *testing.T) {
 	for i := byte(4); i <= 12; i++ {
 		_, err := db.ExecContext(t.Context(), `
 			INSERT INTO loans (id, equipment_id, member_id, checked_out_at, due_at, returned_at)
-			VALUES (?, zeroblob(16), ?, 1, 2, 3)`, identity.LoanID{15: i}, identity.MemberID{15: 1})
+			VALUES (?, zeroblob(16), ?, 1, 2, 3)`, lending.LoanID{15: i}, lending.MemberID{15: 1})
 		require.NoError(t, err)
 	}
 	vars := map[string]string{"id": "eqp_00000000000000000000000000"}

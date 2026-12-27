@@ -5,7 +5,8 @@ import (
 
 	"github.com/99designs/gqlgen/graphql"
 
-	"github.com/wyattanderson/lending-library/internal/graph/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/relay"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
@@ -20,7 +21,7 @@ type loanPage struct {
 }
 
 func newLoanPage(db *store.Queries, first int32, after *store.ListLoansCursor) (loanPage, error) {
-	limit, err := pageLimit(first)
+	limit, err := relay.PageLimit(first)
 	if err != nil {
 		return loanPage{}, err
 	}
@@ -34,7 +35,7 @@ func newLoanPage(db *store.Queries, first int32, after *store.ListLoansCursor) (
 func (p loanPage) edges(
 	ctx context.Context,
 	rows []store.Loan,
-) ([]*model.LoanEdge, *model.PageInfo, error) {
+) ([]*model.LoanEdge, *relay.PageInfo, error) {
 	var after *store.ListLoansCursor
 	if p.hasAfter {
 		after = &p.after
@@ -45,7 +46,7 @@ func (p loanPage) edges(
 		byID.Prime(row.ID, loan)
 		return loan
 	}
-	return forwardEdges(rows, int32(p.limit-1), after, build, store.Loan.ListLoansCursor)
+	return relay.ForwardEdges(rows, int32(p.limit-1), after, build, store.Loan.ListLoansCursor)
 }
 
 func loanConnection[P any](

@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 func TestLoanFilters(t *testing.T) {
@@ -75,7 +75,7 @@ func TestLoanPagination(t *testing.T) {
 	_, err := db.ExecContext(
 		t.Context(),
 		"UPDATE loans SET returned_at = 6 WHERE id = ?",
-		identity.LoanID{15: 2},
+		lending.LoanID{15: 2},
 	)
 	require.NoError(t, err)
 	last := page(map[string]string{"after": first.PageInfo.EndCursor})
@@ -132,7 +132,7 @@ func TestLoanRelay(t *testing.T) {
 	db, run := workshopQuery(t, true)
 	// Exercise repeated items and borrowers alongside distinct ones.
 	_, err := db.ExecContext(t.Context(), "UPDATE loans SET member_id = ? WHERE id = ?",
-		identity.MemberID{15: 3}, identity.LoanID{15: 1})
+		lending.MemberID{15: 3}, lending.LoanID{15: 1})
 	require.NoError(t, err)
 	body := run(relayRequest(t, "loansQuery", nil), "ListLoans", "EquipmentByIDs", "MembersByIDs")
 	edges := readLoanPage(t, body).Edges

@@ -3,22 +3,23 @@ package graph
 import (
 	"context"
 
+	"github.com/wyattanderson/lending-library/internal/framework/loader"
+	"github.com/wyattanderson/lending-library/internal/framework/relay"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
-	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/loader"
+	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 func categoryFromRow(row store.Category) *model.Category {
 	return &model.Category{
-		RelayNode: model.NewRelayNode(row.ID),
-		Name:      row.Name,
+		Record: relay.NewRecord(row.ID),
+		Name:   row.Name,
 	}
 }
 
 var categoryByID = loader.NewIndexed(
 	(*store.Queries).CategoriesByIDs,
-	func(row store.Category) (identity.CategoryID, *model.Category) {
+	func(row store.Category) (lending.CategoryID, *model.Category) {
 		return row.ID, categoryFromRow(row)
 	},
 )

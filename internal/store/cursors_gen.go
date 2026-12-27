@@ -3,11 +3,11 @@
 package store
 
 import (
-	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/pagination"
+	"github.com/wyattanderson/lending-library/internal/framework/pagination"
+	kinds "github.com/wyattanderson/lending-library/internal/lending"
 )
 
-type ListEquipmentCursor = pagination.Cursor[identity.EquipmentKind, string]
+type ListEquipmentCursor = pagination.Cursor[kinds.EquipmentKind, string]
 
 func (row Equipment) ListEquipmentCursor() ListEquipmentCursor {
 	return pagination.NewCursor(row.ID, row.Name)
@@ -18,7 +18,7 @@ func (p *ListEquipmentParams) SetAfter(cursor ListEquipmentCursor) {
 	p.AfterName = cursor.Key
 }
 
-type ActiveLoansByMemberIDsCursor = pagination.Cursor[identity.LoanKind, int64]
+type ActiveLoansByMemberIDsCursor = pagination.Cursor[kinds.LoanKind, int64]
 
 func (row Loan) ActiveLoansByMemberIDsCursor() ActiveLoansByMemberIDsCursor {
 	return pagination.NewCursor(row.ID, row.CheckedOutAt)
@@ -29,7 +29,7 @@ func (p *ActiveLoansByMemberIDsParams) SetAfter(cursor ActiveLoansByMemberIDsCur
 	p.AfterTime = cursor.Key
 }
 
-type ListLoansCursor = pagination.Cursor[identity.LoanKind, int64]
+type ListLoansCursor = pagination.Cursor[kinds.LoanKind, int64]
 
 func (row Loan) ListLoansCursor() ListLoansCursor {
 	return pagination.NewCursor(row.ID, row.CheckedOutAt)
@@ -40,7 +40,7 @@ func (p *ListLoansParams) SetAfter(cursor ListLoansCursor) {
 	p.AfterTime = cursor.Key
 }
 
-type HistoryByEquipmentIDsCursor = pagination.Cursor[identity.LoanKind, int64]
+type HistoryByEquipmentIDsCursor = pagination.Cursor[kinds.LoanKind, int64]
 
 func (row Loan) HistoryByEquipmentIDsCursor() HistoryByEquipmentIDsCursor {
 	return pagination.NewCursor(row.ID, row.CheckedOutAt)
@@ -51,7 +51,7 @@ func (p *HistoryByEquipmentIDsParams) SetAfter(cursor HistoryByEquipmentIDsCurso
 	p.AfterTime = cursor.Key
 }
 
-type HistoryByMemberIDsCursor = pagination.Cursor[identity.LoanKind, int64]
+type HistoryByMemberIDsCursor = pagination.Cursor[kinds.LoanKind, int64]
 
 func (row Loan) HistoryByMemberIDsCursor() HistoryByMemberIDsCursor {
 	return pagination.NewCursor(row.ID, row.CheckedOutAt)
@@ -62,7 +62,7 @@ func (p *HistoryByMemberIDsParams) SetAfter(cursor HistoryByMemberIDsCursor) {
 	p.AfterTime = cursor.Key
 }
 
-type ListMembersCursor = pagination.Cursor[identity.MemberKind, string]
+type ListMembersCursor = pagination.Cursor[kinds.MemberKind, string]
 
 func (row Member) ListMembersCursor() ListMembersCursor {
 	return pagination.NewCursor(row.ID, row.Name)

@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/framework/sqlite"
 	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
@@ -18,11 +18,11 @@ func TestCompetingLoanWrites(t *testing.T) {
 	_, err := db.ExecContext(ctx, `
 		INSERT INTO categories (id,name) VALUES (zeroblob(16),'Tools');
 		INSERT INTO members (id,name) VALUES (?, 'Alex'), (?, 'Sam')`,
-		identity.MemberID{}, identity.MemberID{15: 1})
+		lending.MemberID{}, lending.MemberID{15: 1})
 	require.NoError(t, err)
-	var items [6]identity.EquipmentID
+	var items [6]lending.EquipmentID
 	for i := range items {
-		items[i] = identity.EquipmentID{15: byte(i)}
+		items[i] = lending.EquipmentID{15: byte(i)}
 		_, err = db.ExecContext(
 			ctx,
 			"INSERT INTO equipment (id,asset_tag,name,category_id) VALUES (?,?,'Drill',zeroblob(16))",
@@ -35,7 +35,7 @@ func TestCompetingLoanWrites(t *testing.T) {
 	// Use independent pools, like two processes on the same workshop file.
 	var writers [2]*store.LoanWriter
 	for i := range writers {
-		pool, err := store.Open(database.Path, noop.NewTracerProvider())
+		pool, err := sqlite.Open(database.Path, noop.NewTracerProvider())
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, pool.Close()) })
 		require.NoError(t, pool.PingContext(ctx))
@@ -69,7 +69,7 @@ func TestCompetingLoanWrites(t *testing.T) {
 
 	tomorrow := time.Now().Add(24 * time.Hour)
 	winner := race(func(i int, w *store.LoanWriter) (store.LoanChange, error) {
-		return w.CheckOut(ctx, items[0], identity.MemberID{15: byte(i)}, tomorrow)
+		return w.CheckOut(ctx, items[0], lending.MemberID{15: byte(i)}, tomorrow)
 	}, lending.ErrOnLoan)
 	closed := race(func(_ int, w *store.LoanWriter) (store.LoanChange, error) {
 		return w.Return(ctx, winner.ID, nil)

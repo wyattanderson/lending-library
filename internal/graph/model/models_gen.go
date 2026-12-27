@@ -9,8 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/relay"
+	"github.com/wyattanderson/lending-library/internal/framework/identity"
+	"github.com/wyattanderson/lending-library/internal/framework/relay"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 type CheckOutEquipmentResult interface {
@@ -46,8 +47,8 @@ type UserError interface {
 }
 
 type Category struct {
-	RelayNode[identity.CategoryKind] `json:"-"`
-	Name                             string `json:"name"`
+	relay.Record[lending.CategoryKind] `json:"-"`
+	Name                               string `json:"name"`
 }
 
 type CheckOutEquipmentInput struct {
@@ -58,11 +59,11 @@ type CheckOutEquipmentInput struct {
 
 // One physical item. Search matches its name or workshop asset tag.
 type Equipment struct {
-	RelayNode[identity.EquipmentKind] `json:"-"`
-	AssetTag                          string              `json:"assetTag"`
-	Name                              string              `json:"name"`
-	Condition                         EquipmentCondition  `json:"condition"`
-	CategoryID                        identity.CategoryID `json:"-"`
+	relay.Record[lending.EquipmentKind] `json:"-"`
+	AssetTag                            string             `json:"assetTag"`
+	Name                                string             `json:"name"`
+	Condition                           EquipmentCondition `json:"condition"`
+	CategoryID                          lending.CategoryID `json:"-"`
 }
 
 type EquipmentChange struct {
@@ -117,23 +118,23 @@ func (InvalidDueDateError) IsUserError()            {}
 func (this InvalidDueDateError) GetMessage() string { return this.Message }
 
 type LendingActivity struct {
-	RelayNode[identity.LendingActivityKind] `json:"-"`
-	Kind                                    LendingActivityKind `json:"kind"`
-	OccurredAt                              time.Time           `json:"occurredAt"`
+	relay.Record[lending.ActivityKind] `json:"-"`
+	Kind                               LendingActivityKind `json:"kind"`
+	OccurredAt                         time.Time           `json:"occurredAt"`
 	// The due date recorded for this event, preserved across later extensions.
-	DueAt  time.Time       `json:"dueAt"`
-	LoanID identity.LoanID `json:"-"`
+	DueAt  time.Time      `json:"dueAt"`
+	LoanID lending.LoanID `json:"-"`
 }
 
 type Loan struct {
-	RelayNode[identity.LoanKind] `json:"-"`
-	CheckedOutAt                 time.Time  `json:"checkedOutAt"`
-	DueAt                        time.Time  `json:"dueAt"`
-	ReturnedAt                   *time.Time `json:"returnedAt,omitempty"`
+	relay.Record[lending.LoanKind] `json:"-"`
+	CheckedOutAt                   time.Time  `json:"checkedOutAt"`
+	DueAt                          time.Time  `json:"dueAt"`
+	ReturnedAt                     *time.Time `json:"returnedAt,omitempty"`
 	// ACTIVE until a return is recorded.
-	Status      LoanStatus           `json:"status"`
-	EquipmentID identity.EquipmentID `json:"-"`
-	MemberID    identity.MemberID    `json:"-"`
+	Status      LoanStatus          `json:"status"`
+	EquipmentID lending.EquipmentID `json:"-"`
+	MemberID    lending.MemberID    `json:"-"`
 }
 
 type LoanAlreadyReturnedError struct {
@@ -179,9 +180,9 @@ func (LoanLimitReachedError) IsUserError()            {}
 func (this LoanLimitReachedError) GetMessage() string { return this.Message }
 
 type Member struct {
-	RelayNode[identity.MemberKind] `json:"-"`
-	Name                           string       `json:"name"`
-	Status                         MemberStatus `json:"status"`
+	relay.Record[lending.MemberKind] `json:"-"`
+	Name                             string       `json:"name"`
+	Status                           MemberStatus `json:"status"`
 }
 
 type MemberChange struct {

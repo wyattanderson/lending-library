@@ -14,10 +14,9 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	"github.com/wyattanderson/lending-library/internal/config"
-	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/store"
-	"github.com/wyattanderson/lending-library/ui"
+	"github.com/wyattanderson/lending-library/internal/framework/service"
+	"github.com/wyattanderson/lending-library/internal/framework/sqlite"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 func workshopQuery(
@@ -43,10 +42,10 @@ func workshopEndpoint(
 	_, err := db.ExecContext(t.Context(), `
 		INSERT INTO members (id, name, status) VALUES
 			(?, 'Alex: Lee', 'SUSPENDED'), (?, 'Alex: Lee', 'ACTIVE'), (?, 'Sam', 'ACTIVE')`,
-		identity.MemberID{15: 2}, identity.MemberID{15: 1}, identity.MemberID{15: 3})
+		lending.MemberID{15: 2}, lending.MemberID{15: 1}, lending.MemberID{15: 3})
 	require.NoError(t, err)
-	drill, saw := identity.EquipmentID{}, identity.EquipmentID{15: 1}
-	alex := identity.MemberID{15: 1}
+	drill, saw := lending.EquipmentID{}, lending.EquipmentID{15: 1}
+	alex := lending.MemberID{15: 1}
 	_, err = db.ExecContext(t.Context(), `
 		INSERT INTO categories (id, name) VALUES (zeroblob(16), 'Tools');
 		INSERT INTO equipment (id, asset_tag, name, category_id) VALUES
@@ -55,20 +54,20 @@ func workshopEndpoint(
 	_, err = db.ExecContext(t.Context(), `
 		INSERT INTO loans (id, equipment_id, member_id, checked_out_at, due_at, returned_at) VALUES
 			(?, ?, ?, 1, 2, 3), (?, ?, ?, 4, 5, NULL), (?, ?, ?, 4, 4102444800000000, NULL)`,
-		identity.LoanID{15: 3}, drill, alex,
-		identity.LoanID{15: 2}, drill, alex,
-		identity.LoanID{15: 1}, saw, alex)
+		lending.LoanID{15: 3}, drill, alex,
+		lending.LoanID{15: 2}, drill, alex,
+		lending.LoanID{15: 1}, saw, alex)
 	require.NoError(t, err)
 
 	recorder := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
 	t.Cleanup(func() { require.NoError(t, tp.Shutdown(context.Background())) })
-	pool, err := store.Open(database.Path, tp)
+	pool, err := sqlite.Open(database.Path, tp)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, pool.Close()) })
 	// Match daemon startup so concurrent root fields don't race to enable WAL.
 	require.NoError(t, pool.PingContext(t.Context()))
-	mux, err := newMux(config.Config{Production: production}, tp, testResolvers(t, pool))
+	mux, err := application.Handler(service.Config{Production: production}, tp, testSchema(t, pool))
 	require.NoError(t, err)
 
 	return db, func(accept string, body map[string]any, wantSQL ...string) *httptest.ResponseRecorder {
@@ -171,7 +170,7 @@ func TestMemberPagination(t *testing.T) {
 	_, err := db.ExecContext(
 		t.Context(),
 		"UPDATE members SET name = 'Zoe' WHERE id = ?",
-		identity.MemberID{15: 1},
+		lending.MemberID{15: 1},
 	)
 	require.NoError(t, err)
 	last.TotalCount = 1
@@ -230,7 +229,7 @@ func addDirectoryPage(t *testing.T, db *sql.DB) {
 		_, err := db.ExecContext(
 			t.Context(),
 			"INSERT INTO members (id, name) VALUES (?, 'Taylor')",
-			identity.MemberID{15: i},
+			lending.MemberID{15: i},
 		)
 		require.NoError(t, err)
 	}
@@ -260,7 +259,7 @@ func TestMemberPageQueryCount(t *testing.T) {
 
 func relayRequest(t *testing.T, name string, variables any) map[string]any {
 	t.Helper()
-	documents, err := loadQueries(ui.Assets, false)
+	documents, err := application.Assets.LoadQueries(false)
 	require.NoError(t, err)
 	if documents == nil {
 		t.Skip("run mise run ui:build to embed the Relay documents")

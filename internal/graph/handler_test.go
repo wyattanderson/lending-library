@@ -8,10 +8,16 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"go.opentelemetry.io/otel/trace/noop"
+
+	"github.com/wyattanderson/lending-library/internal/framework/gqlserver"
 )
 
 func TestInvalidOperation(t *testing.T) {
-	h := NewHandler(noop.NewTracerProvider(), PersistedQueries{}, nil)
+	h := gqlserver.NewHandler(
+		noop.NewTracerProvider(),
+		gqlserver.PersistedQueries{},
+		newSchema(nil),
+	)
 	query := url.QueryEscape("{ unknownField }")
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/graphql?query="+query, nil)
 	rec := httptest.NewRecorder()
@@ -21,10 +27,10 @@ func TestInvalidOperation(t *testing.T) {
 }
 
 func TestOverviewIdentity(t *testing.T) {
-	h := NewHandler(
+	h := gqlserver.NewHandler(
 		noop.NewTracerProvider(),
-		PersistedQueries{},
-		&resolverRoot{},
+		gqlserver.PersistedQueries{},
+		newSchema(&resolverRoot{}),
 	)
 	query := url.QueryEscape("{ summary: overview { id } }")
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/graphql?query="+query, nil)

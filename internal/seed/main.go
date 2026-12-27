@@ -12,7 +12,7 @@ import (
 	"github.com/urfave/cli/v3"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/wyattanderson/lending-library/internal/store"
+	"github.com/wyattanderson/lending-library/internal/framework/sqlite"
 )
 
 func main() {
@@ -39,7 +39,7 @@ func run(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("unexpected argument %q", cmd.Args().First())
 	}
 	path := cmd.String("database-path")
-	db, err := store.Open(path, noop.NewTracerProvider())
+	db, err := sqlite.Open(path, noop.NewTracerProvider())
 	if err != nil {
 		return err
 	}

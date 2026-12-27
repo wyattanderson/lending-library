@@ -16,9 +16,9 @@ import (
 	"github.com/99designs/gqlgen/graphql/introspection"
 	gqlparser "github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
+	"github.com/wyattanderson/lending-library/internal/framework/identity"
+	"github.com/wyattanderson/lending-library/internal/framework/relay"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
-	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/relay"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
@@ -1669,7 +1669,7 @@ func (ec *executionContext) field_Equipment_loanHistory_args(ctx context.Context
 	args["first"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "after",
 		func(ctx context.Context, v any) (*store.ListLoansCursor, error) {
-			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
+			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1691,7 +1691,7 @@ func (ec *executionContext) field_Member_activeLoans_args(ctx context.Context, r
 	args["first"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "after",
 		func(ctx context.Context, v any) (*store.ListLoansCursor, error) {
-			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
+			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1713,7 +1713,7 @@ func (ec *executionContext) field_Member_loanHistory_args(ctx context.Context, r
 	args["first"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "after",
 		func(ctx context.Context, v any) (*store.ListLoansCursor, error) {
-			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
+			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1755,7 +1755,7 @@ func (ec *executionContext) field_Mutation_returnLoan_args(ctx context.Context, 
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "loanId",
 		func(ctx context.Context, v any) (identity.NodeID, error) {
-			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1777,7 +1777,7 @@ func (ec *executionContext) field_Mutation_setMemberStatus_args(ctx context.Cont
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "memberId",
 		func(ctx context.Context, v any) (identity.NodeID, error) {
-			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1827,7 +1827,7 @@ func (ec *executionContext) field_Query_equipmentItem_args(ctx context.Context, 
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
 		func(ctx context.Context, v any) (identity.NodeID, error) {
-			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1849,7 +1849,7 @@ func (ec *executionContext) field_Query_equipment_args(ctx context.Context, rawA
 	args["search"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "categoryId",
 		func(ctx context.Context, v any) (*identity.NodeID, error) {
-			return ec.unmarshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			return ec.unmarshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1873,7 +1873,7 @@ func (ec *executionContext) field_Query_equipment_args(ctx context.Context, rawA
 	args["first"] = arg3
 	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "after",
 		func(ctx context.Context, v any) (*store.ListEquipmentCursor, error) {
-			return ec.unmarshalOEquipmentConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
+			return ec.unmarshalOEquipmentConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1887,7 +1887,7 @@ func (ec *executionContext) field_Query_loan_args(ctx context.Context, rawArgs m
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
 		func(ctx context.Context, v any) (identity.NodeID, error) {
-			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1917,7 +1917,7 @@ func (ec *executionContext) field_Query_loans_args(ctx context.Context, rawArgs 
 	args["first"] = arg1
 	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "after",
 		func(ctx context.Context, v any) (*store.ListLoansCursor, error) {
-			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
+			return ec.unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1931,7 +1931,7 @@ func (ec *executionContext) field_Query_member_args(ctx context.Context, rawArgs
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
 		func(ctx context.Context, v any) (identity.NodeID, error) {
-			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1961,7 +1961,7 @@ func (ec *executionContext) field_Query_members_args(ctx context.Context, rawArg
 	args["first"] = arg1
 	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "after",
 		func(ctx context.Context, v any) (*store.ListMembersCursor, error) {
-			return ec.unmarshalOMemberConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx, v)
+			return ec.unmarshalOMemberConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -1975,7 +1975,7 @@ func (ec *executionContext) field_Query_node_args(ctx context.Context, rawArgs m
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
 		func(ctx context.Context, v any) (identity.NodeID, error) {
-			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			return ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2085,7 +2085,7 @@ func (ec *executionContext) _Category_id(ctx context.Context, field graphql.Coll
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
-			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
@@ -2131,7 +2131,7 @@ func (ec *executionContext) _Equipment_id(ctx context.Context, field graphql.Col
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
-			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
@@ -2418,7 +2418,7 @@ func (ec *executionContext) _EquipmentConnection_edges(ctx context.Context, fiel
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.EquipmentEdge) graphql.Marshaler {
-			return ec.marshalNEquipmentEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdgeᚄ(ctx, selections, v)
+			return ec.marshalNEquipmentEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdgeᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -2450,7 +2450,7 @@ func (ec *executionContext) _EquipmentConnection_pageInfo(ctx context.Context, f
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *relay.PageInfo) graphql.Marshaler {
-			return ec.marshalNPageInfo2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐPageInfo(ctx, selections, v)
+			return ec.marshalNPageInfo2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐPageInfo(ctx, selections, v)
 		},
 		true,
 		true,
@@ -2693,7 +2693,7 @@ func (ec *executionContext) _LendingActivity_id(ctx context.Context, field graph
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
-			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
@@ -2817,7 +2817,7 @@ func (ec *executionContext) _Loan_id(ctx context.Context, field graphql.Collecte
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
-			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3170,7 +3170,7 @@ func (ec *executionContext) _LoanConnection_edges(ctx context.Context, field gra
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.LoanEdge) graphql.Marshaler {
-			return ec.marshalNLoanEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdgeᚄ(ctx, selections, v)
+			return ec.marshalNLoanEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdgeᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3202,7 +3202,7 @@ func (ec *executionContext) _LoanConnection_pageInfo(ctx context.Context, field 
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *relay.PageInfo) graphql.Marshaler {
-			return ec.marshalNPageInfo2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐPageInfo(ctx, selections, v)
+			return ec.marshalNPageInfo2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐPageInfo(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3390,7 +3390,7 @@ func (ec *executionContext) _Member_id(ctx context.Context, field graphql.Collec
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
-			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3602,7 +3602,7 @@ func (ec *executionContext) _MemberConnection_edges(ctx context.Context, field g
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.MemberEdge) graphql.Marshaler {
-			return ec.marshalNMemberEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdgeᚄ(ctx, selections, v)
+			return ec.marshalNMemberEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdgeᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3634,7 +3634,7 @@ func (ec *executionContext) _MemberConnection_pageInfo(ctx context.Context, fiel
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *relay.PageInfo) graphql.Marshaler {
-			return ec.marshalNPageInfo2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐPageInfo(ctx, selections, v)
+			return ec.marshalNPageInfo2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐPageInfo(ctx, selections, v)
 		},
 		true,
 		true,
@@ -4042,7 +4042,7 @@ func (ec *executionContext) _NotFoundError_requestedId(ctx context.Context, fiel
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
-			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
@@ -4628,7 +4628,7 @@ func (ec *executionContext) _WorkshopOverview_id(ctx context.Context, field grap
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
-			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, selections, v)
+			return ec.marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, selections, v)
 		},
 		true,
 		true,
@@ -5936,14 +5936,14 @@ func (ec *executionContext) unmarshalInputCheckOutEquipmentInput(ctx context.Con
 		switch k {
 		case "equipmentId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("equipmentId"))
-			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.EquipmentID = data
 		case "memberId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("memberId"))
-			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -5992,7 +5992,7 @@ func (ec *executionContext) unmarshalInputExtendLoanInput(ctx context.Context, o
 		switch k {
 		case "loanId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("loanId"))
-			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -6041,7 +6041,7 @@ func (ec *executionContext) unmarshalInputUpdateEquipmentInput(ctx context.Conte
 		switch k {
 		case "equipmentId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("equipmentId"))
-			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			data, err := ec.unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -6055,7 +6055,7 @@ func (ec *executionContext) unmarshalInputUpdateEquipmentInput(ctx context.Conte
 			it.Name = data
 		case "categoryId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("categoryId"))
-			data, err := ec.unmarshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx, v)
+			data, err := ec.unmarshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -8080,11 +8080,11 @@ func (ec *executionContext) marshalNEquipmentConnection2ᚖgithubᚗcomᚋwyatta
 	return ec._EquipmentConnection(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNEquipmentEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.EquipmentEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNEquipmentEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.EquipmentEdge) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNEquipmentEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdge(ctx, sel, v[i])
+		return ec.marshalNEquipmentEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdge(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -8096,7 +8096,7 @@ func (ec *executionContext) marshalNEquipmentEdge2ᚕᚖgithubᚗcomᚋwyattande
 	return ret
 }
 
-func (ec *executionContext) marshalNEquipmentEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdge(ctx context.Context, sel ast.SelectionSet, v *model.EquipmentEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNEquipmentEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdge(ctx context.Context, sel ast.SelectionSet, v *model.EquipmentEdge) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "EquipmentEdge!")
 		return graphql.Null
@@ -8117,13 +8117,13 @@ func (ec *executionContext) marshalNExtendLoanResult2githubᚗcomᚋwyattanderso
 	return ec._ExtendLoanResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx context.Context, v any) (identity.NodeID, error) {
+func (ec *executionContext) unmarshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx context.Context, v any) (identity.NodeID, error) {
 	var res identity.NodeID
 	err := res.UnmarshalGQL(v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx context.Context, sel ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
+func (ec *executionContext) marshalNID2githubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx context.Context, sel ast.SelectionSet, v identity.NodeID) graphql.Marshaler {
 	return v
 }
 
@@ -8191,11 +8191,11 @@ func (ec *executionContext) marshalNLoanConnection2ᚖgithubᚗcomᚋwyattanders
 	return ec._LoanConnection(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNLoanEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.LoanEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNLoanEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.LoanEdge) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNLoanEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdge(ctx, sel, v[i])
+		return ec.marshalNLoanEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdge(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -8207,7 +8207,7 @@ func (ec *executionContext) marshalNLoanEdge2ᚕᚖgithubᚗcomᚋwyattanderson�
 	return ret
 }
 
-func (ec *executionContext) marshalNLoanEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdge(ctx context.Context, sel ast.SelectionSet, v *model.LoanEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNLoanEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdge(ctx context.Context, sel ast.SelectionSet, v *model.LoanEdge) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "LoanEdge!")
 		return graphql.Null
@@ -8251,11 +8251,11 @@ func (ec *executionContext) marshalNMemberConnection2ᚖgithubᚗcomᚋwyattande
 	return ec._MemberConnection(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNMemberEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MemberEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNMemberEdge2ᚕᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MemberEdge) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNMemberEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdge(ctx, sel, v[i])
+		return ec.marshalNMemberEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdge(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -8267,7 +8267,7 @@ func (ec *executionContext) marshalNMemberEdge2ᚕᚖgithubᚗcomᚋwyattanderso
 	return ret
 }
 
-func (ec *executionContext) marshalNMemberEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐEdge(ctx context.Context, sel ast.SelectionSet, v *model.MemberEdge) graphql.Marshaler {
+func (ec *executionContext) marshalNMemberEdge2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐEdge(ctx context.Context, sel ast.SelectionSet, v *model.MemberEdge) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "MemberEdge!")
 		return graphql.Null
@@ -8285,7 +8285,7 @@ func (ec *executionContext) marshalNMemberStatus2githubᚗcomᚋwyattandersonᚋ
 	return v
 }
 
-func (ec *executionContext) marshalNPageInfo2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋrelayᚐPageInfo(ctx context.Context, sel ast.SelectionSet, v *relay.PageInfo) graphql.Marshaler {
+func (ec *executionContext) marshalNPageInfo2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋrelayᚐPageInfo(ctx context.Context, sel ast.SelectionSet, v *relay.PageInfo) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "PageInfo!")
 		return graphql.Null
@@ -8569,7 +8569,7 @@ func (ec *executionContext) marshalOEquipmentCondition2ᚖgithubᚗcomᚋwyattan
 	return v
 }
 
-func (ec *executionContext) unmarshalOEquipmentConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, v any) (*store.ListEquipmentCursor, error) {
+func (ec *executionContext) unmarshalOEquipmentConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx context.Context, v any) (*store.ListEquipmentCursor, error) {
 	if v == nil {
 		return nil, nil
 	}
@@ -8578,14 +8578,14 @@ func (ec *executionContext) unmarshalOEquipmentConnectionAfter2ᚖgithubᚗcom�
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalOEquipmentConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, sel ast.SelectionSet, v *store.ListEquipmentCursor) graphql.Marshaler {
+func (ec *executionContext) marshalOEquipmentConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx context.Context, sel ast.SelectionSet, v *store.ListEquipmentCursor) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}
 	return graphql.WrapContextMarshaler(ctx, v)
 }
 
-func (ec *executionContext) unmarshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx context.Context, v any) (*identity.NodeID, error) {
+func (ec *executionContext) unmarshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx context.Context, v any) (*identity.NodeID, error) {
 	if v == nil {
 		return nil, nil
 	}
@@ -8594,7 +8594,7 @@ func (ec *executionContext) unmarshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendi
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋidentityᚐNodeID(ctx context.Context, sel ast.SelectionSet, v *identity.NodeID) graphql.Marshaler {
+func (ec *executionContext) marshalOID2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋidentityᚐNodeID(ctx context.Context, sel ast.SelectionSet, v *identity.NodeID) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}
@@ -8615,7 +8615,7 @@ func (ec *executionContext) marshalOLoanConnection2ᚖgithubᚗcomᚋwyattanders
 	return ec._LoanConnection(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, v any) (*store.ListLoansCursor, error) {
+func (ec *executionContext) unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx context.Context, v any) (*store.ListLoansCursor, error) {
 	if v == nil {
 		return nil, nil
 	}
@@ -8624,7 +8624,7 @@ func (ec *executionContext) unmarshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyat
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, sel ast.SelectionSet, v *store.ListLoansCursor) graphql.Marshaler {
+func (ec *executionContext) marshalOLoanConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx context.Context, sel ast.SelectionSet, v *store.ListLoansCursor) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}
@@ -8638,7 +8638,7 @@ func (ec *executionContext) marshalOMember2ᚖgithubᚗcomᚋwyattandersonᚋlen
 	return ec._Member(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalOMemberConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, v any) (*store.ListMembersCursor, error) {
+func (ec *executionContext) unmarshalOMemberConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx context.Context, v any) (*store.ListMembersCursor, error) {
 	if v == nil {
 		return nil, nil
 	}
@@ -8647,7 +8647,7 @@ func (ec *executionContext) unmarshalOMemberConnectionAfter2ᚖgithubᚗcomᚋwy
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalOMemberConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋpaginationᚐCursor(ctx context.Context, sel ast.SelectionSet, v *store.ListMembersCursor) graphql.Marshaler {
+func (ec *executionContext) marshalOMemberConnectionAfter2ᚖgithubᚗcomᚋwyattandersonᚋlendingᚑlibraryᚋinternalᚋframeworkᚋpaginationᚐCursor(ctx context.Context, sel ast.SelectionSet, v *store.ListMembersCursor) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}

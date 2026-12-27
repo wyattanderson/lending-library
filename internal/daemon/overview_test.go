@@ -7,14 +7,14 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 func addActivity(t *testing.T, db *sql.DB) {
 	t.Helper()
-	saw, drill, past := identity.LoanID{15: 1}, identity.LoanID{15: 2}, identity.LoanID{15: 3}
+	saw, drill, past := lending.LoanID{15: 1}, lending.LoanID{15: 2}, lending.LoanID{15: 3}
 	_, err := db.ExecContext(t.Context(), "UPDATE loans SET member_id = ? WHERE id = ?",
-		identity.MemberID{15: 3}, saw)
+		lending.MemberID{15: 3}, saw)
 	require.NoError(t, err)
 	// Both current checkouts happened at the same time. The saw's due date
 	// changed twice, so even its first extension has a historical due date.
@@ -26,12 +26,12 @@ func addActivity(t *testing.T, db *sql.DB) {
 			(?, ?, 'CHECKED_OUT', 4, 8),
 			(?, ?, 'EXTENDED', 5, 9),
 			(?, ?, 'EXTENDED', 6, 4102444800000000)`,
-		identity.LendingActivityID{15: 1}, past,
-		identity.LendingActivityID{15: 2}, past,
-		identity.LendingActivityID{15: 3}, drill,
-		identity.LendingActivityID{15: 4}, saw,
-		identity.LendingActivityID{15: 5}, saw,
-		identity.LendingActivityID{15: 6}, saw)
+		lending.ActivityID{15: 1}, past,
+		lending.ActivityID{15: 2}, past,
+		lending.ActivityID{15: 3}, drill,
+		lending.ActivityID{15: 4}, saw,
+		lending.ActivityID{15: 5}, saw,
+		lending.ActivityID{15: 6}, saw)
 	require.NoError(t, err)
 }
 
@@ -60,7 +60,7 @@ func TestOverviewCounts(t *testing.T) {
 	_, err := db.ExecContext(
 		t.Context(),
 		"UPDATE loans SET returned_at = 7 WHERE id = ?",
-		identity.LoanID{15: 2},
+		lending.LoanID{15: 2},
 	)
 	require.NoError(t, err)
 	require.JSONEq(t, `{"data":{"summary":{"loanCount":3,"activeLoanCount":1,
@@ -129,18 +129,18 @@ func TestOverviewRelay(t *testing.T) {
 	_, err := db.ExecContext(
 		t.Context(),
 		"UPDATE loans SET due_at = 4102444800000000 WHERE id = ?",
-		identity.LoanID{15: 2},
+		lending.LoanID{15: 2},
 	)
 	require.NoError(t, err)
 	addEquipment(t, db)
 	for i := byte(4); i <= 9; i++ {
-		item := identity.EquipmentID{15: i + 10}
+		item := lending.EquipmentID{15: i + 10}
 		_, err := db.ExecContext(t.Context(), `
 			INSERT INTO equipment (id, asset_tag, name, category_id) VALUES (?, ?, 'Kit', zeroblob(16))`, item, item.String())
 		require.NoError(t, err)
 		_, err = db.ExecContext(t.Context(), `
 			INSERT INTO loans (id, equipment_id, member_id, checked_out_at, due_at) VALUES (?, ?, ?, 8, 9)`,
-			identity.LoanID{15: i}, item, identity.MemberID{15: 2})
+			lending.LoanID{15: i}, item, lending.MemberID{15: 2})
 		require.NoError(t, err)
 	}
 	body := run(relayRequest(t, "indexQuery", nil), "GetOverview", "RecentActivity", "LoansByIDs",

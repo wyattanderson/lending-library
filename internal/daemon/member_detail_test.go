@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 const alexID = "mem_00000000000000000000000001"
@@ -112,7 +112,7 @@ func TestMemberLoanPagination(t *testing.T) {
 	_, err := db.ExecContext(
 		t.Context(),
 		"UPDATE loans SET returned_at = 6 WHERE id = ?",
-		identity.LoanID{15: 2},
+		lending.LoanID{15: 2},
 	)
 	require.NoError(t, err)
 	second := page(first.ActiveLoans.PageInfo.EndCursor)
@@ -142,7 +142,7 @@ func TestMemberLoanBatches(t *testing.T) {
 	db, run := workshopQuery(t, false)
 	_, err := db.ExecContext(t.Context(), `
 		INSERT INTO loans (id, equipment_id, member_id, checked_out_at, due_at, returned_at)
-		VALUES (?, zeroblob(16), ?, 7, 8, 9)`, identity.LoanID{15: 4}, identity.MemberID{15: 2})
+		VALUES (?, zeroblob(16), ?, 7, 8, 9)`, lending.LoanID{15: 4}, lending.MemberID{15: 2})
 	require.NoError(t, err)
 	require.JSONEq(t, `{"data":{"members":{"edges":[
 		{"node":{"activeLoans":{"totalCount":2,"edges":[{"node":{"status":"ACTIVE"}}]},
@@ -263,7 +263,7 @@ func TestMemberDetailRelay(t *testing.T) {
 	for i := byte(4); i <= 11; i++ {
 		_, err := db.ExecContext(t.Context(), `
 			INSERT INTO loans (id, equipment_id, member_id, checked_out_at, due_at, returned_at)
-			VALUES (?, zeroblob(16), ?, 1, 2, 3)`, identity.LoanID{15: i}, identity.MemberID{15: 1})
+			VALUES (?, zeroblob(16), ?, 1, 2, 3)`, lending.LoanID{15: i}, lending.MemberID{15: 1})
 		require.NoError(t, err)
 	}
 	vars := map[string]string{"id": alexID}

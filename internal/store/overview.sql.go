@@ -9,14 +9,14 @@ import (
 	"context"
 	"strings"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 const activitiesByIDs = `-- name: ActivitiesByIDs :many
 SELECT id, loan_id, kind, occurred_at, due_at FROM lending_activity WHERE id IN (/*SLICE:ids*/?)
 `
 
-func (q *Queries) ActivitiesByIDs(ctx context.Context, ids []identity.LendingActivityID) ([]LendingActivity, error) {
+func (q *Queries) ActivitiesByIDs(ctx context.Context, ids []lending.ActivityID) ([]LendingActivity, error) {
 	query := activitiesByIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -59,7 +59,7 @@ const getActivity = `-- name: GetActivity :one
 SELECT id, loan_id, kind, occurred_at, due_at FROM lending_activity WHERE id = ?
 `
 
-func (q *Queries) GetActivity(ctx context.Context, id identity.LendingActivityID) (LendingActivity, error) {
+func (q *Queries) GetActivity(ctx context.Context, id lending.ActivityID) (LendingActivity, error) {
 	row := q.db.QueryRowContext(ctx, getActivity, id)
 	var i LendingActivity
 	err := row.Scan(
