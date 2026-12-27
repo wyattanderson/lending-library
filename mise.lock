@@ -20,6 +20,29 @@ url = "https://release.ariga.io/atlas/atlas-darwin-arm64-v1.4.0"
 checksum = "sha256:11f2ffbc3bb088ee8dc894b53695964f3464df5b7f693c476749599ee0be505b"
 url = "https://release.ariga.io/atlas/atlas-darwin-amd64-v1.4.0"
 
+[[tools."github:CtrlSpice/otel-desktop-viewer"]]
+version = "0.9.1"
+backend = "github:CtrlSpice/otel-desktop-viewer"
+unsupported_platforms = ["macos-x64"]
+
+[tools."github:CtrlSpice/otel-desktop-viewer"."platforms.linux-arm64"]
+checksum = "sha256:a5a8474d7c1adf38560844ff244d4388432066ec8c7d4da55d3aba612d413ada"
+checksum_source = "mise-versions"
+url = "https://github.com/CtrlSpice/otel-desktop-viewer/releases/download/v0.9.1/otel-desktop-viewer_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/CtrlSpice/otel-desktop-viewer/releases/assets/833492360"
+
+[tools."github:CtrlSpice/otel-desktop-viewer"."platforms.linux-x64"]
+checksum = "sha256:6800c761a24056bdb62ce96fbfe3e867e8ee423ab52c7d9be1f859ea9506dfbd"
+checksum_source = "mise-versions"
+url = "https://github.com/CtrlSpice/otel-desktop-viewer/releases/download/v0.9.1/otel-desktop-viewer_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/CtrlSpice/otel-desktop-viewer/releases/assets/833492047"
+
+[tools."github:CtrlSpice/otel-desktop-viewer"."platforms.macos-arm64"]
+checksum = "sha256:af8e1ee18aa36bafcb79f6de88c917250d71cd25c916cf9bd70d92407804488b"
+checksum_source = "mise-versions"
+url = "https://github.com/CtrlSpice/otel-desktop-viewer/releases/download/v0.9.1/otel-desktop-viewer_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/CtrlSpice/otel-desktop-viewer/releases/assets/833492048"
+
 [[tools.go]]
 version = "1.27.1"
 backend = "core:go"
@@ -135,9 +158,11 @@ version = "1.31.1"
 backend = "aqua:sqlc-dev/sqlc"
 
 [tools.sqlc."platforms.linux-arm64"]
+checksum = "sha256:b7cae247740d0c51a1e657479e5b2d21e6fef428f596682a01bc55bf4ab8a23d"
 url = "https://downloads.sqlc.dev/sqlc_1.31.1_linux_arm64.tar.gz"
 
 [tools.sqlc."platforms.linux-x64"]
+checksum = "sha256:497ae4fcdfa64c5b0c311ffe4c2bd991e43991e82e5367792ed78bc2dca27354"
 url = "https://downloads.sqlc.dev/sqlc_1.31.1_linux_amd64.tar.gz"
 
 [tools.sqlc."platforms.macos-arm64"]
@@ -145,4 +170,5 @@ checksum = "blake3:a4b73d5389eecc7a03e8c821f04ecb25d7481c022f73e12bffa8d79da8e56
 url = "https://downloads.sqlc.dev/sqlc_1.31.1_darwin_arm64.tar.gz"
 
 [tools.sqlc."platforms.macos-x64"]
+checksum = "sha256:c5af76772e3785d21663a62697056b383f07629979b1bd25b93872e73dbd519b"
 url = "https://downloads.sqlc.dev/sqlc_1.31.1_darwin_amd64.tar.gz"
