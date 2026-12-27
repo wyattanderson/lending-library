@@ -6,8 +6,8 @@ import (
 
 	"github.com/99designs/gqlgen/graphql"
 
+	"github.com/wyattanderson/lending-library/internal/framework/identity"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
-	"github.com/wyattanderson/lending-library/internal/identity"
 )
 
 // TODO: Replace these stubs with each feature's resolvers as it comes online.

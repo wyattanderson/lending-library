@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 const (
@@ -216,7 +216,7 @@ func TestCheckoutErrors(t *testing.T) {
 
 	// Alex already has two loans, one overdue. The fifth checkout is allowed.
 	for i := byte(2); i <= 4; i++ {
-		item := identity.EquipmentID{15: i}.NodeID().String()
+		item := lending.EquipmentID{15: i}.NodeID().String()
 		require.JSONEq(
 			t,
 			`{"data":{"checkOutEquipment":{"__typename":"LoanChange"}}}`,
@@ -231,7 +231,7 @@ func TestCheckoutErrors(t *testing.T) {
 	_, err := db.ExecContext(
 		t.Context(),
 		"UPDATE equipment SET condition='SERVICEABLE' WHERE id=?",
-		identity.EquipmentID{15: 5},
+		lending.EquipmentID{15: 5},
 	)
 	require.NoError(t, err)
 	check(

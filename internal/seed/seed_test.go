@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 
+	"github.com/wyattanderson/lending-library/internal/framework/sqlite"
 	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
@@ -18,7 +19,7 @@ func testDB(t *testing.T) *sql.DB {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "workshop.db")
 	require.NoError(t, os.WriteFile(path, nil, 0o600))
-	db, err := store.Open(path, noop.NewTracerProvider())
+	db, err := sqlite.Open(path, noop.NewTracerProvider())
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	files, err := filepath.Glob("../store/migrations/*.sql")

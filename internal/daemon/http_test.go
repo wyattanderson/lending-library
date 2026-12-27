@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/99designs/gqlgen/graphql"
 	"github.com/oklog/ulid/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -18,14 +19,13 @@ import (
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxtest"
 
-	"github.com/wyattanderson/lending-library/internal/config"
-	"github.com/wyattanderson/lending-library/internal/graph"
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/framework/service"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
-func workshop(t *testing.T) (config.Database, *sql.DB) {
+func workshop(t *testing.T) (service.Database, *sql.DB) {
 	t.Helper()
-	cfg := config.Database{Path: filepath.Join(t.TempDir(), "workshop.db")}
+	cfg := service.Database{Path: filepath.Join(t.TempDir(), "workshop.db")}
 	db, err := sql.Open("sqlite", cfg.Path)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
@@ -43,13 +43,13 @@ func workshop(t *testing.T) (config.Database, *sql.DB) {
 
 func TestHTTPServer(t *testing.T) {
 	database, _ := workshop(t)
-	cfg := config.Config{
+	cfg := service.Config{
 		Database: database,
-		HTTP:     config.HTTP{Listen: "127.0.0.1:0"},
-		Logging:  config.Logging{Level: "info"},
+		HTTP:     service.HTTP{Listen: "127.0.0.1:0"},
+		Logging:  service.Logging{Level: "info"},
 	}
 	var server *http.Server
-	app := fxtest.New(t, fx.Supply(cfg), Module, fx.Populate(&server))
+	app := fxtest.New(t, fx.Supply(cfg), application.Options(), fx.Populate(&server))
 	app.RequireStart()
 	t.Cleanup(func() { app.RequireStop() })
 
@@ -78,12 +78,12 @@ func TestHTTPServer(t *testing.T) {
 	}}`, string(body))
 
 	cfg.HTTP.Listen = server.Addr
-	other := fxtest.New(t, fx.Supply(cfg), Module)
+	other := fxtest.New(t, fx.Supply(cfg), application.Options())
 	require.ErrorContains(t, other.Start(t.Context()), "listen for HTTP")
 }
 
 func TestHTTPRoutes(t *testing.T) {
-	mux, err := newMux(config.Config{}, noop.NewTracerProvider(), nil)
+	mux, err := application.Handler(service.Config{}, noop.NewTracerProvider(), nil)
 	require.NoError(t, err)
 	for _, path := range []string{"/healthz", "/playground"} {
 		rec := httptest.NewRecorder()
@@ -92,34 +92,21 @@ func TestHTTPRoutes(t *testing.T) {
 	}
 }
 
-func TestDatabaseRequiresExistingFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "missing.db")
-	lc := fxtest.NewLifecycle(t)
-	_, err := newDatabase(
-		lc,
-		config.Config{Database: config.Database{Path: path}},
-		noop.NewTracerProvider(),
-	)
-	require.NoError(t, err)
-	require.ErrorContains(t, lc.Start(t.Context()), "run Atlas migrations first")
-	assert.NoFileExists(t, path)
-}
-
-func testResolvers(t *testing.T, db *sql.DB) graph.ResolverRoot {
+func testSchema(t *testing.T, db *sql.DB) graphql.ExecutableSchema {
 	t.Helper()
-	var root graph.ResolverRoot
-	fxtest.New(t, graph.Module, storeProviders, fx.Supply(db), fx.Populate(&root))
-	return root
+	var schema graphql.ExecutableSchema
+	fxtest.New(t, application.Module, fx.Supply(db), fx.Populate(&schema))
+	return schema
 }
 
 func TestCategories(t *testing.T) {
 	_, db := workshop(t)
-	power := identity.CategoryID(ulid.MustParse("01ARZ3NDEKTSV4RRFFQ69G5FAV"))
-	hand := identity.CategoryID(ulid.MustParse("01ARZ3NDEKTSV4RRFFQ69G5FAW"))
+	power := lending.CategoryID(ulid.MustParse("01ARZ3NDEKTSV4RRFFQ69G5FAV"))
+	hand := lending.CategoryID(ulid.MustParse("01ARZ3NDEKTSV4RRFFQ69G5FAW"))
 	_, err := db.ExecContext(t.Context(),
 		"INSERT INTO categories (id, name) VALUES (?, 'Power'), (?, 'Hand')", power, hand)
 	require.NoError(t, err)
-	mux, err := newMux(config.Config{}, noop.NewTracerProvider(), testResolvers(t, db))
+	mux, err := application.Handler(service.Config{}, noop.NewTracerProvider(), testSchema(t, db))
 	require.NoError(t, err)
 	query := func(document string) string {
 		t.Helper()

@@ -1,4 +1,4 @@
-// Package lending defines the workshop's borrowing rules.
+// Package lending defines workshop identities and borrowing rules.
 package lending
 
 import "errors"

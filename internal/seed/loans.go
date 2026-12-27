@@ -8,7 +8,6 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
 	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
@@ -16,8 +15,8 @@ const day = 24 * time.Hour
 
 func (w *workshop) loans(ctx context.Context, now time.Time) error {
 	rng := rand.New(rand.NewPCG(1, 2))
-	nextItem := make(map[identity.EquipmentID]time.Time)
-	nextMember := make(map[identity.MemberID]time.Time)
+	nextItem := make(map[lending.EquipmentID]time.Time)
+	nextMember := make(map[lending.MemberID]time.Time)
 
 	// Keep the first drill overdue and its twin available. Give the first
 	// borrower a full set of loans and leave others with room to borrow.
@@ -84,11 +83,11 @@ func reserve[T comparable](rng *rand.Rand, ids []T, next map[T]time.Time, start,
 
 func (w *workshop) loan(
 	ctx context.Context,
-	item identity.EquipmentID,
-	member identity.MemberID,
+	item lending.EquipmentID,
+	member lending.MemberID,
 	start, extended, end time.Time,
 ) error {
-	id := identity.LoanID(ulid.MustNew(ulid.Timestamp(start), w.entropy))
+	id := lending.LoanID(ulid.MustNew(ulid.Timestamp(start), w.entropy))
 	original := start.Add(7 * day)
 	due := original
 	if !extended.IsZero() {
@@ -102,7 +101,7 @@ func (w *workshop) loan(
 		return err
 	}
 	event := func(kind string, at, deadline time.Time) error {
-		eventID := identity.LendingActivityID(ulid.MustNew(ulid.Timestamp(at), w.entropy))
+		eventID := lending.ActivityID(ulid.MustNew(ulid.Timestamp(at), w.entropy))
 		_, err := w.tx.ExecContext(ctx, `
 			INSERT INTO lending_activity (id, loan_id, kind, occurred_at, due_at)
 			VALUES (?, ?, ?, ?, ?)`, eventID, id, kind, at.UnixMicro(), deadline.UnixMicro())

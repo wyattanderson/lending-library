@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
@@ -18,8 +18,8 @@ func TestMemberNestedBatches(t *testing.T) {
 		t.Helper()
 		return post("application/json", request, queries...).Body.String()
 	}
-	category := identity.CategoryID{15: 1}
-	item := identity.EquipmentID{15: 2}
+	category := lending.CategoryID{15: 1}
+	item := lending.EquipmentID{15: 2}
 	_, err := db.ExecContext(
 		t.Context(),
 		"INSERT INTO categories (id,name) VALUES (?, 'Safety')",
@@ -31,7 +31,7 @@ func TestMemberNestedBatches(t *testing.T) {
 	require.NoError(t, err)
 	_, err = db.ExecContext(t.Context(), `
 		INSERT INTO loans (id,equipment_id,member_id,checked_out_at,due_at) VALUES (?, ?, ?, 8, 9)`,
-		identity.LoanID{15: 4}, item, identity.MemberID{15: 3})
+		lending.LoanID{15: 4}, item, lending.MemberID{15: 3})
 	require.NoError(t, err)
 
 	const query = `query Directory($includeItems: Boolean!) {
@@ -130,7 +130,7 @@ func TestMemberBatchPaths(t *testing.T) {
 	// Both aliases of the first page share a fetch. The same member reached
 	// again through borrower has a different cursor and selection. The saw
 	// is a lookahead row for the first page and only visible on the second.
-	boundary := store.Loan{ID: identity.LoanID{15: 2}, CheckedOutAt: 4}
+	boundary := store.Loan{ID: lending.LoanID{15: 2}, CheckedOutAt: 4}
 	after, err := boundary.ListLoansCursor().Encode()
 	require.NoError(t, err)
 	require.JSONEq(t, `{"data":{"members":{"edges":[{"node":{

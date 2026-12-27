@@ -2,6 +2,7 @@ version: "2"
 linters:
   default: standard
   enable:
+    - depguard
     - gocritic
     - modernize
     - noctx
@@ -9,6 +10,18 @@ linters:
     - prealloc
     - revive
     - testifylint
+  settings:
+    depguard:
+      rules:
+        framework:
+          files:
+            - "**/internal/framework/**/*.go"
+          list-mode: lax
+          allow:
+            - github.com/wyattanderson/lending-library/internal/framework/
+          deny:
+            - pkg: github.com/wyattanderson/lending-library/
+              desc: Inject application dependencies at the composition boundary.
   exclusions:
     rules:
       # gqlgen owns the parameter names and generates panic stubs for new fields.

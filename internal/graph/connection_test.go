@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
@@ -18,9 +18,9 @@ func TestConnectionArguments(t *testing.T) {
 	require.Equal(t, "String!", schema.Types["MemberEdge"].Fields.ForName("cursor").Type.String())
 
 	ec := &executionContext{}
-	member := (store.Member{ID: identity.MemberID{15: 1}, Name: "Alex: Lee"}).ListMembersCursor()
-	item := (store.Equipment{ID: identity.EquipmentID{15: 1}, Name: "Alex: Lee"}).ListEquipmentCursor()
-	loan := (store.Loan{ID: identity.LoanID{15: 1}, CheckedOutAt: 42}).ListLoansCursor()
+	member := (store.Member{ID: lending.MemberID{15: 1}, Name: "Alex: Lee"}).ListMembersCursor()
+	item := (store.Equipment{ID: lending.EquipmentID{15: 1}, Name: "Alex: Lee"}).ListEquipmentCursor()
+	loan := (store.Loan{ID: lending.LoanID{15: 1}, CheckedOutAt: 42}).ListLoansCursor()
 	m, err := member.Encode()
 	require.NoError(t, err)
 	e, err := item.Encode()

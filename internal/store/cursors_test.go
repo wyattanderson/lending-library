@@ -5,13 +5,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
 func TestNameCursors(t *testing.T) {
-	member := store.Member{ID: identity.MemberID{15: 1}, Name: "Alex: Lee"}
-	item := store.Equipment{ID: identity.EquipmentID{15: 1}, Name: member.Name}
+	member := store.Member{ID: lending.MemberID{15: 1}, Name: "Alex: Lee"}
+	item := store.Equipment{ID: lending.EquipmentID{15: 1}, Name: member.Name}
 	members := store.ListMembersParams{Search: "Lee", PageSize: 10}
 	members.SetAfter(member.ListMembersCursor())
 	want := store.ListMembersParams{
@@ -29,7 +29,7 @@ func TestNameCursors(t *testing.T) {
 }
 
 func TestLoanCursors(t *testing.T) {
-	row := store.Loan{ID: identity.LoanID{15: 42}, CheckedOutAt: 1725460000000000}
+	row := store.Loan{ID: lending.LoanID{15: 42}, CheckedOutAt: 1725460000000000}
 	require.Equal(t, row.ListLoansCursor(), row.HistoryByMemberIDsCursor())
 	require.Equal(t, row.ListLoansCursor(), row.ActiveLoansByMemberIDsCursor())
 	require.Equal(t, row.ListLoansCursor(), row.HistoryByEquipmentIDsCursor())

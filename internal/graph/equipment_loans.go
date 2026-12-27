@@ -4,18 +4,18 @@ import (
 	"context"
 	"errors"
 
-	"github.com/wyattanderson/lending-library/internal/graph/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/loader"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
-	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/loader"
+	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
-func equipmentKey(item *model.Equipment) identity.EquipmentID { return item.DBID }
+func equipmentKey(item *model.Equipment) lending.EquipmentID { return item.DBID }
 
 var currentLoanByEquipment = loader.NewIndexed(
 	(*store.Queries).CurrentLoansByEquipmentIDs,
-	func(row store.Loan) (identity.EquipmentID, *model.Loan) {
+	func(row store.Loan) (lending.EquipmentID, *model.Loan) {
 		return row.EquipmentID, loanFromRow(row)
 	},
 )
@@ -56,7 +56,7 @@ func (r equipmentResolver) Availability(
 }
 
 func (p loanPage) historyByEquipment(
-	ctx context.Context, ids []identity.EquipmentID,
+	ctx context.Context, ids []lending.EquipmentID,
 ) ([]store.Loan, error) {
 	params := store.HistoryByEquipmentIDsParams{Ids: ids, PageSize: p.limit}
 	if p.hasAfter {
@@ -67,12 +67,12 @@ func (p loanPage) historyByEquipment(
 
 var historyByEquipment = loader.NewGrouped(
 	loanPage.historyByEquipment,
-	func(row store.Loan) identity.EquipmentID { return row.EquipmentID },
+	func(row store.Loan) lending.EquipmentID { return row.EquipmentID },
 )
 
 var loanCountByEquipment = loader.NewIndexed(
 	(*store.Queries).LoanCountsByEquipmentIDs,
-	func(row store.LoanCountsByEquipmentIDsRow) (identity.EquipmentID, int64) {
+	func(row store.LoanCountsByEquipmentIDsRow) (lending.EquipmentID, int64) {
 		return row.EquipmentID, row.Total
 	},
 )

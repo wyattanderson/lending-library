@@ -10,7 +10,7 @@ import (
 	"database/sql"
 	"strings"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 const activeLoansByMemberIDs = `-- name: ActiveLoansByMemberIDs :many
@@ -26,10 +26,10 @@ ORDER BY l.checked_out_at DESC, l.id DESC
 `
 
 type ActiveLoansByMemberIDsParams struct {
-	AfterID   *identity.LoanID
+	AfterID   *lending.LoanID
 	AfterTime int64
 	PageSize  int64
-	Ids       []identity.MemberID
+	Ids       []lending.MemberID
 }
 
 func (q *Queries) ActiveLoansByMemberIDs(ctx context.Context, arg ActiveLoansByMemberIDsParams) ([]Loan, error) {
@@ -88,8 +88,8 @@ WHERE (CAST(?1 AS equipment_id_blob) IS NULL OR equipment_id = ?1)
 `
 
 type CountLoansParams struct {
-	EquipmentID *identity.EquipmentID
-	MemberID    *identity.MemberID
+	EquipmentID *lending.EquipmentID
+	MemberID    *lending.MemberID
 	LoanFilter  string
 	AsOf        int64
 }
@@ -111,7 +111,7 @@ SELECT id, equipment_id, member_id, checked_out_at, due_at, returned_at FROM loa
 WHERE returned_at IS NULL AND equipment_id IN (/*SLICE:ids*/?)
 `
 
-func (q *Queries) CurrentLoansByEquipmentIDs(ctx context.Context, ids []identity.EquipmentID) ([]Loan, error) {
+func (q *Queries) CurrentLoansByEquipmentIDs(ctx context.Context, ids []lending.EquipmentID) ([]Loan, error) {
 	query := currentLoansByEquipmentIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -155,7 +155,7 @@ const getLoan = `-- name: GetLoan :one
 SELECT id, equipment_id, member_id, checked_out_at, due_at, returned_at FROM loans WHERE id = ?
 `
 
-func (q *Queries) GetLoan(ctx context.Context, id identity.LoanID) (Loan, error) {
+func (q *Queries) GetLoan(ctx context.Context, id lending.LoanID) (Loan, error) {
 	row := q.db.QueryRowContext(ctx, getLoan, id)
 	var i Loan
 	err := row.Scan(
@@ -182,10 +182,10 @@ ORDER BY l.checked_out_at DESC, l.id DESC
 `
 
 type HistoryByEquipmentIDsParams struct {
-	AfterID   *identity.LoanID
+	AfterID   *lending.LoanID
 	AfterTime int64
 	PageSize  int64
-	Ids       []identity.EquipmentID
+	Ids       []lending.EquipmentID
 }
 
 func (q *Queries) HistoryByEquipmentIDs(ctx context.Context, arg HistoryByEquipmentIDsParams) ([]Loan, error) {
@@ -244,10 +244,10 @@ ORDER BY l.checked_out_at DESC, l.id DESC
 `
 
 type HistoryByMemberIDsParams struct {
-	AfterID   *identity.LoanID
+	AfterID   *lending.LoanID
 	AfterTime int64
 	PageSize  int64
-	Ids       []identity.MemberID
+	Ids       []lending.MemberID
 }
 
 func (q *Queries) HistoryByMemberIDs(ctx context.Context, arg HistoryByMemberIDsParams) ([]Loan, error) {
@@ -309,11 +309,11 @@ LIMIT ?7
 `
 
 type ListLoansParams struct {
-	EquipmentID *identity.EquipmentID
-	MemberID    *identity.MemberID
+	EquipmentID *lending.EquipmentID
+	MemberID    *lending.MemberID
 	LoanFilter  string
 	AsOf        int64
-	AfterID     *identity.LoanID
+	AfterID     *lending.LoanID
 	AfterTime   int64
 	PageSize    int64
 }
@@ -365,11 +365,11 @@ GROUP BY e.id
 `
 
 type LoanCountsByEquipmentIDsRow struct {
-	EquipmentID identity.EquipmentID
+	EquipmentID lending.EquipmentID
 	Total       int64
 }
 
-func (q *Queries) LoanCountsByEquipmentIDs(ctx context.Context, ids []identity.EquipmentID) ([]LoanCountsByEquipmentIDsRow, error) {
+func (q *Queries) LoanCountsByEquipmentIDs(ctx context.Context, ids []lending.EquipmentID) ([]LoanCountsByEquipmentIDsRow, error) {
 	query := loanCountsByEquipmentIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -411,11 +411,11 @@ GROUP BY m.id
 `
 
 type LoanCountsByMemberIDsRow struct {
-	MemberID identity.MemberID
+	MemberID lending.MemberID
 	Total    int64
 }
 
-func (q *Queries) LoanCountsByMemberIDs(ctx context.Context, ids []identity.MemberID) ([]LoanCountsByMemberIDsRow, error) {
+func (q *Queries) LoanCountsByMemberIDs(ctx context.Context, ids []lending.MemberID) ([]LoanCountsByMemberIDsRow, error) {
 	query := loanCountsByMemberIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -452,7 +452,7 @@ const loansByIDs = `-- name: LoansByIDs :many
 SELECT id, equipment_id, member_id, checked_out_at, due_at, returned_at FROM loans WHERE id IN (/*SLICE:ids*/?)
 `
 
-func (q *Queries) LoansByIDs(ctx context.Context, ids []identity.LoanID) ([]Loan, error) {
+func (q *Queries) LoansByIDs(ctx context.Context, ids []lending.LoanID) ([]Loan, error) {
 	query := loansByIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -501,8 +501,8 @@ WHERE e.id = ?1 AND m.id = ?2
 `
 
 type checkoutStateParams struct {
-	EquipmentID identity.EquipmentID
-	MemberID    identity.MemberID
+	EquipmentID lending.EquipmentID
+	MemberID    lending.MemberID
 }
 
 type checkoutStateRow struct {
@@ -538,7 +538,7 @@ RETURNING id, equipment_id, member_id, checked_out_at, due_at, returned_at
 
 type extendLoanParams struct {
 	DueAt int64
-	ID    identity.LoanID
+	ID    lending.LoanID
 }
 
 func (q *Queries) extendLoan(ctx context.Context, arg extendLoanParams) (Loan, error) {
@@ -562,8 +562,8 @@ RETURNING id, loan_id, kind, occurred_at, due_at
 `
 
 type insertActivityParams struct {
-	ID         identity.LendingActivityID
-	LoanID     identity.LoanID
+	ID         lending.ActivityID
+	LoanID     lending.LoanID
 	Kind       string
 	OccurredAt int64
 	DueAt      int64
@@ -595,9 +595,9 @@ RETURNING id, equipment_id, member_id, checked_out_at, due_at, returned_at
 `
 
 type insertLoanParams struct {
-	ID           identity.LoanID
-	EquipmentID  identity.EquipmentID
-	MemberID     identity.MemberID
+	ID           lending.LoanID
+	EquipmentID  lending.EquipmentID
+	MemberID     lending.MemberID
 	CheckedOutAt int64
 	DueAt        int64
 }
@@ -628,7 +628,7 @@ UPDATE loans SET returned_at = ? WHERE id = ? AND returned_at IS NULL RETURNING 
 
 type returnLoanParams struct {
 	ReturnedAt sql.NullInt64
-	ID         identity.LoanID
+	ID         lending.LoanID
 }
 
 func (q *Queries) returnLoan(ctx context.Context, arg returnLoanParams) (Loan, error) {

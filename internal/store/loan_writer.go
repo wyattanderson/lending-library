@@ -8,14 +8,13 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
 	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 // LoanWriter records a loan change and its activity in one SQLite transaction.
 type LoanWriter struct{ db *sql.DB }
 
-// NewLoanWriter uses the immediate transactions configured by Open.
+// NewLoanWriter uses the immediate transactions configured by sqlite.Open.
 func NewLoanWriter(db *sql.DB) *LoanWriter { return &LoanWriter{db: db} }
 
 // LoanChange contains the two committed records.
@@ -41,7 +40,7 @@ func (w *LoanWriter) change(
 		return LoanChange{}, err
 	}
 	event, err := q.insertActivity(ctx, insertActivityParams{
-		ID:         identity.LendingActivityID(ulid.Make()),
+		ID:         lending.ActivityID(ulid.Make()),
 		LoanID:     loan.ID,
 		Kind:       kind,
 		OccurredAt: now,
@@ -69,7 +68,7 @@ func (e *CheckoutRejection) Unwrap() error { return e.Reason }
 
 // CheckOut checks the item and borrower before creating an active loan.
 func (w *LoanWriter) CheckOut(
-	ctx context.Context, item identity.EquipmentID, member identity.MemberID, dueAt time.Time,
+	ctx context.Context, item lending.EquipmentID, member lending.MemberID, dueAt time.Time,
 ) (LoanChange, error) {
 	return w.change(ctx, "CHECKED_OUT", func(q *Queries, now int64) (Loan, error) {
 		state, err := q.checkoutState(ctx, checkoutStateParams{EquipmentID: item, MemberID: member})
@@ -101,7 +100,7 @@ func (w *LoanWriter) CheckOut(
 			}
 		}
 		return q.insertLoan(ctx, insertLoanParams{
-			ID:           identity.LoanID(ulid.Make()),
+			ID:           lending.LoanID(ulid.Make()),
 			EquipmentID:  item,
 			MemberID:     member,
 			CheckedOutAt: now,
@@ -118,7 +117,7 @@ func (e *AlreadyReturnedError) Unwrap() error { return lending.ErrAlreadyReturne
 
 // A guarded return or extension missed. Only an extension can fail on
 // an active loan, when its new due time is too early.
-func (q *Queries) loanConflict(ctx context.Context, id identity.LoanID) error {
+func (q *Queries) loanConflict(ctx context.Context, id lending.LoanID) error {
 	loan, err := q.GetLoan(ctx, id)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
@@ -134,7 +133,7 @@ func (q *Queries) loanConflict(ctx context.Context, id identity.LoanID) error {
 
 // Extend moves an active loan's due time forward, including overdue loans.
 func (w *LoanWriter) Extend(
-	ctx context.Context, id identity.LoanID, dueAt time.Time,
+	ctx context.Context, id lending.LoanID, dueAt time.Time,
 ) (LoanChange, error) {
 	return w.change(ctx, "EXTENDED", func(q *Queries, now int64) (Loan, error) {
 		due := dueAt.UnixMicro()
@@ -151,7 +150,7 @@ func (w *LoanWriter) Extend(
 
 // Return closes an active loan before optionally changing the item's condition.
 func (w *LoanWriter) Return(
-	ctx context.Context, id identity.LoanID, condition *string,
+	ctx context.Context, id lending.LoanID, condition *string,
 ) (LoanChange, error) {
 	return w.change(ctx, "RETURNED", func(q *Queries, now int64) (Loan, error) {
 		loan, err := q.returnLoan(ctx, returnLoanParams{

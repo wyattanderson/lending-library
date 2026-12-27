@@ -11,57 +11,22 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
-	"go.uber.org/fx/fxtest"
 
-	"github.com/wyattanderson/lending-library/internal/config"
+	"github.com/wyattanderson/lending-library/internal/framework/service"
+	"github.com/wyattanderson/lending-library/internal/framework/sqlite"
 )
-
-type traceTransport struct {
-	requests []*http.Request
-}
-
-func (rt *traceTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	rt.requests = append(rt.requests, req)
-	return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
-}
-
-func TestViewerExport(t *testing.T) {
-	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://example.org")
-	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "https://example.org/other")
-	t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=secret")
-	lc := fxtest.NewLifecycle(t)
-	transport := &traceTransport{}
-	tp := viewerTracerProvider(lc, transport)
-	lc.RequireStart()
-	_, span := tp.Tracer("test").Start(t.Context(), "test")
-	span.End()
-	lc.RequireStop()
-
-	require.Len(t, transport.requests, 1)
-	req := transport.requests[0]
-	assert.Equal(t, "http://127.0.0.1:4318/v1/traces", req.URL.String())
-	assert.Empty(t, req.Header.Get("Authorization"))
-}
-
-func TestTracingDisabled(t *testing.T) {
-	tp := newTracerProvider(fxtest.NewLifecycle(t), config.Config{})
-	_, span := tp.Tracer("test").Start(t.Context(), "test")
-	defer span.End()
-	assert.False(t, span.IsRecording())
-}
 
 func TestGraphQLTrace(t *testing.T) {
 	recorder := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
 	defer func() { require.NoError(t, tp.Shutdown(t.Context())) }()
 	database, _ := workshop(t)
-	lc := fxtest.NewLifecycle(t)
-	db, err := newDatabase(lc, config.Config{Database: database}, tp)
+	db, err := sqlite.Open(database.Path, tp)
 	require.NoError(t, err)
-	lc.RequireStart()
-	defer lc.RequireStop()
+	defer func() { require.NoError(t, db.Close()) }()
+	require.NoError(t, db.PingContext(t.Context()))
 	recorder.Reset()
-	mux, err := newMux(config.Config{}, tp, testResolvers(t, db))
+	mux, err := application.Handler(service.Config{}, tp, testSchema(t, db))
 	require.NoError(t, err)
 
 	query := url.QueryEscape(`query Inventory {

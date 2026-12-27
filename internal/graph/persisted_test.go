@@ -9,10 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
+
+	"github.com/wyattanderson/lending-library/internal/framework/gqlserver"
 )
 
 func TestPersistedQueries(t *testing.T) {
-	queries := PersistedQueries{
+	queries := gqlserver.PersistedQueries{
 		Documents: map[string]string{
 			"known": `query Kind($show: Boolean!) { __typename @include(if: $show) }`,
 		},
@@ -21,7 +23,7 @@ func TestPersistedQueries(t *testing.T) {
 		"extensions":{"persistedQuery":{"version":1,"sha256Hash":"known"}}}`
 	for _, production := range []bool{false, true} {
 		queries.Production = production
-		h := NewHandler(noop.NewTracerProvider(), queries, nil)
+		h := gqlserver.NewHandler(noop.NewTracerProvider(), queries, newSchema(nil))
 		req := httptest.NewRequestWithContext(
 			t.Context(),
 			http.MethodPost,
@@ -37,10 +39,10 @@ func TestPersistedQueries(t *testing.T) {
 }
 
 func TestProductionRejectsUnpersistedQueries(t *testing.T) {
-	h := NewHandler(noop.NewTracerProvider(), PersistedQueries{
+	h := gqlserver.NewHandler(noop.NewTracerProvider(), gqlserver.PersistedQueries{
 		Production: true,
 		Documents:  map[string]string{"known": "{ __typename }"},
-	}, nil)
+	}, newSchema(nil))
 	for _, tt := range []struct {
 		name, body, accept string
 	}{

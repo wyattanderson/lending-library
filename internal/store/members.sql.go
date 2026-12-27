@@ -9,7 +9,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 const activeLoanCountsByMemberIDs = `-- name: ActiveLoanCountsByMemberIDs :many
@@ -21,11 +21,11 @@ GROUP BY m.id
 `
 
 type ActiveLoanCountsByMemberIDsRow struct {
-	MemberID        identity.MemberID
+	MemberID        lending.MemberID
 	ActiveLoanCount int64
 }
 
-func (q *Queries) ActiveLoanCountsByMemberIDs(ctx context.Context, ids []identity.MemberID) ([]ActiveLoanCountsByMemberIDsRow, error) {
+func (q *Queries) ActiveLoanCountsByMemberIDs(ctx context.Context, ids []lending.MemberID) ([]ActiveLoanCountsByMemberIDsRow, error) {
 	query := activeLoanCountsByMemberIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -65,7 +65,7 @@ WHERE instr(lower(name), lower(CAST(?1 AS TEXT))) > 0 OR id = CAST(?2 AS member_
 
 type CountMembersParams struct {
 	Search   string
-	MemberID *identity.MemberID
+	MemberID *lending.MemberID
 }
 
 func (q *Queries) CountMembers(ctx context.Context, arg CountMembersParams) (int64, error) {
@@ -79,7 +79,7 @@ const getMember = `-- name: GetMember :one
 SELECT id, name, status FROM members WHERE id = ?
 `
 
-func (q *Queries) GetMember(ctx context.Context, id identity.MemberID) (Member, error) {
+func (q *Queries) GetMember(ctx context.Context, id lending.MemberID) (Member, error) {
 	row := q.db.QueryRowContext(ctx, getMember, id)
 	var i Member
 	err := row.Scan(&i.ID, &i.Name, &i.Status)
@@ -96,8 +96,8 @@ LIMIT ?5
 
 type ListMembersParams struct {
 	Search    string
-	MemberID  *identity.MemberID
-	AfterID   *identity.MemberID
+	MemberID  *lending.MemberID
+	AfterID   *lending.MemberID
 	AfterName string
 	PageSize  int64
 }
@@ -135,7 +135,7 @@ const membersByIDs = `-- name: MembersByIDs :many
 SELECT id, name, status FROM members WHERE id IN (/*SLICE:ids*/?)
 `
 
-func (q *Queries) MembersByIDs(ctx context.Context, ids []identity.MemberID) ([]Member, error) {
+func (q *Queries) MembersByIDs(ctx context.Context, ids []lending.MemberID) ([]Member, error) {
 	query := membersByIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -174,7 +174,7 @@ UPDATE members SET status = ? WHERE id = ? RETURNING id, name, status
 
 type SetMemberStatusParams struct {
 	Status string
-	ID     identity.MemberID
+	ID     lending.MemberID
 }
 
 func (q *Queries) SetMemberStatus(ctx context.Context, arg SetMemberStatusParams) (Member, error) {

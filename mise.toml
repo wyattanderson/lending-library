@@ -41,7 +41,7 @@ run = 'go run ./internal/seed --database-path "${LENDING_LIBRARY_DATABASE__PATH:
 
 [tasks."build:sqlc-cursors"]
 description = "Build the sqlc cursor plugin"
-run = "go build -o bin/sqlc-cursors ./internal/store/cursorgen"
+run = "go build -o bin/sqlc-cursors ./internal/framework/cmd/sqlc-cursors"
 
 [tasks."generate:sql"]
 description = "Regenerate the Go queries from the Atlas migrations and SQL"

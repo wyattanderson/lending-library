@@ -1,0 +1,75 @@
+// Package gqlserver serves gqlgen schemas with tracing, persisted queries and batching.
+package gqlserver
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/99designs/gqlgen/graphql"
+	"github.com/99designs/gqlgen/graphql/handler"
+	"github.com/99designs/gqlgen/graphql/handler/extension"
+	"github.com/99designs/gqlgen/graphql/handler/transport"
+	"go.opentelemetry.io/otel/codes"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/wyattanderson/lending-library/internal/framework/batch"
+)
+
+// NewHandler builds the GraphQL HTTP endpoint.
+func NewHandler(
+	tp trace.TracerProvider,
+	queries PersistedQueries,
+	schema graphql.ExecutableSchema,
+) http.Handler {
+	tracer := tp.Tracer("gqlserver")
+	server := handler.New(schema)
+	server.AddTransport(transport.Options{})
+	server.AddTransport(transport.GET{})
+	// Check for incremental delivery with @defer before the general JSON POST transport.
+	server.AddTransport(transport.MultipartMixed{})
+	server.AddTransport(transport.POST{})
+	server.Use(queries)
+	server.AroundFields(batch.MutationScopes)
+	if !queries.Production {
+		server.Use(extension.Introspection{})
+	}
+	server.AroundOperations(
+		func(ctx context.Context, next graphql.OperationHandler) graphql.ResponseHandler {
+			op := graphql.GetOperationContext(ctx)
+			span := trace.SpanFromContext(ctx)
+			kind := string(op.Operation.Operation)
+			span.SetAttributes(semconv.GraphQLOperationTypeKey.String(kind))
+			if op.Operation.Name != "" {
+				span.SetAttributes(semconv.GraphQLOperationName(op.Operation.Name))
+				span.SetName(kind + " " + op.Operation.Name)
+			} else {
+				span.SetName(kind)
+			}
+			return next(batch.WithScope(ctx))
+		},
+	)
+	server.AroundRootFields(func(ctx context.Context, next graphql.RootResolver) graphql.Marshaler {
+		root := graphql.GetFieldContext(ctx).Object
+		field := graphql.GetRootFieldContext(ctx).Field.Name
+		ctx, span := tracer.Start(ctx, root+"."+field)
+		defer span.End()
+		return next(ctx)
+	})
+	server.AroundResponses(
+		func(ctx context.Context, next graphql.ResponseHandler) *graphql.Response {
+			resp := next(ctx)
+			if resp != nil && len(resp.Errors) > 0 {
+				trace.SpanFromContext(ctx).SetStatus(codes.Error, "GraphQL errors")
+			}
+			return resp
+		},
+	)
+	// Operation middleware returns before gqlgen executes the response handler.
+	// Keep the span open through the last incremental response.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, span := tracer.Start(r.Context(), "graphql")
+		defer span.End()
+		server.ServeHTTP(w, r.WithContext(ctx))
+	})
+}

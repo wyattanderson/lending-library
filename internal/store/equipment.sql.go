@@ -10,14 +10,14 @@ import (
 	"database/sql"
 	"strings"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 const categoriesByIDs = `-- name: CategoriesByIDs :many
 SELECT id, name FROM categories WHERE id IN (/*SLICE:ids*/?)
 `
 
-func (q *Queries) CategoriesByIDs(ctx context.Context, ids []identity.CategoryID) ([]Category, error) {
+func (q *Queries) CategoriesByIDs(ctx context.Context, ids []lending.CategoryID) ([]Category, error) {
 	query := categoriesByIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -63,7 +63,7 @@ WHERE (CAST(?1 AS category_id_blob) IS NULL OR e.category_id = ?1)
 `
 
 type CountEquipmentParams struct {
-	CategoryID   *identity.CategoryID
+	CategoryID   *lending.CategoryID
 	Search       string
 	Availability string
 }
@@ -79,7 +79,7 @@ const equipmentByIDs = `-- name: EquipmentByIDs :many
 SELECT id, asset_tag, name, category_id, condition FROM equipment WHERE id IN (/*SLICE:ids*/?)
 `
 
-func (q *Queries) EquipmentByIDs(ctx context.Context, ids []identity.EquipmentID) ([]Equipment, error) {
+func (q *Queries) EquipmentByIDs(ctx context.Context, ids []lending.EquipmentID) ([]Equipment, error) {
 	query := equipmentByIDs
 	var queryParams []interface{}
 	if len(ids) > 0 {
@@ -122,7 +122,7 @@ const getCategory = `-- name: GetCategory :one
 SELECT id, name FROM categories WHERE id = ?
 `
 
-func (q *Queries) GetCategory(ctx context.Context, id identity.CategoryID) (Category, error) {
+func (q *Queries) GetCategory(ctx context.Context, id lending.CategoryID) (Category, error) {
 	row := q.db.QueryRowContext(ctx, getCategory, id)
 	var i Category
 	err := row.Scan(&i.ID, &i.Name)
@@ -133,7 +133,7 @@ const getEquipment = `-- name: GetEquipment :one
 SELECT id, asset_tag, name, category_id, condition FROM equipment WHERE id = ?
 `
 
-func (q *Queries) GetEquipment(ctx context.Context, id identity.EquipmentID) (Equipment, error) {
+func (q *Queries) GetEquipment(ctx context.Context, id lending.EquipmentID) (Equipment, error) {
 	row := q.db.QueryRowContext(ctx, getEquipment, id)
 	var i Equipment
 	err := row.Scan(
@@ -189,10 +189,10 @@ LIMIT ?6
 `
 
 type ListEquipmentParams struct {
-	CategoryID   *identity.CategoryID
+	CategoryID   *lending.CategoryID
 	Search       string
 	Availability string
-	AfterID      *identity.EquipmentID
+	AfterID      *lending.EquipmentID
 	AfterName    string
 	PageSize     int64
 }
@@ -247,9 +247,9 @@ RETURNING id, asset_tag, name, category_id, condition
 
 type UpdateEquipmentParams struct {
 	Name       sql.NullString
-	CategoryID *identity.CategoryID
+	CategoryID *lending.CategoryID
 	Condition  sql.NullString
-	ID         identity.EquipmentID
+	ID         lending.EquipmentID
 }
 
 func (q *Queries) UpdateEquipment(ctx context.Context, arg UpdateEquipmentParams) (Equipment, error) {

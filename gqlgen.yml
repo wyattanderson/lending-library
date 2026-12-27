@@ -14,11 +14,11 @@ omit_root_models: true
 
 models:
   ID:
-    model: github.com/wyattanderson/lending-library/internal/identity.NodeID
+    model: github.com/wyattanderson/lending-library/internal/framework/identity.NodeID
   Int:
     model: github.com/99designs/gqlgen/graphql.Int32
   PageInfo:
-    model: github.com/wyattanderson/lending-library/internal/graph/model.PageInfo
+    model: github.com/wyattanderson/lending-library/internal/framework/relay.PageInfo
   Equipment:
     fields:
       category:

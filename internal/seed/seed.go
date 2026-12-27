@@ -13,7 +13,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
-	"github.com/wyattanderson/lending-library/internal/identity"
+	"github.com/wyattanderson/lending-library/internal/lending"
 )
 
 //go:embed equipment.csv
@@ -25,8 +25,8 @@ var membersCSV string
 type workshop struct {
 	tx      *sql.Tx
 	entropy *rand.ChaCha8
-	items   []identity.EquipmentID
-	members []identity.MemberID
+	items   []lending.EquipmentID
+	members []lending.MemberID
 }
 
 func seed(ctx context.Context, db *sql.DB, now time.Time, reset bool) error {
@@ -80,7 +80,7 @@ func (w *workshop) catalog(ctx context.Context, opened time.Time) error {
 	if err != nil {
 		return err
 	}
-	categories := make(map[string]identity.CategoryID)
+	categories := make(map[string]lending.CategoryID)
 	var itemNumber int
 	for _, tool := range tools {
 		category, ok := categories[tool[0]]
@@ -89,7 +89,7 @@ func (w *workshop) catalog(ctx context.Context, opened time.Time) error {
 			if err != nil {
 				return err
 			}
-			category = identity.CategoryID(id)
+			category = lending.CategoryID(id)
 			categories[tool[0]] = category
 			if _, err := w.tx.ExecContext(
 				ctx,
@@ -104,7 +104,7 @@ func (w *workshop) catalog(ctx context.Context, opened time.Time) error {
 		for range 2 {
 			tag := fmt.Sprintf("EQ-%d", 1042+itemNumber)
 			itemNumber++
-			id := identity.EquipmentID(ulid.MustNew(ulid.Timestamp(opened), w.entropy))
+			id := lending.EquipmentID(ulid.MustNew(ulid.Timestamp(opened), w.entropy))
 			condition := "SERVICEABLE"
 			if itemNumber%17 == 0 {
 				condition = "UNDER_MAINTENANCE"
@@ -125,7 +125,7 @@ func (w *workshop) catalog(ctx context.Context, opened time.Time) error {
 		return err
 	}
 	for _, person := range people {
-		id := identity.MemberID(ulid.MustNew(ulid.Timestamp(opened), w.entropy))
+		id := lending.MemberID(ulid.MustNew(ulid.Timestamp(opened), w.entropy))
 		if _, err := w.tx.ExecContext(
 			ctx,
 			"INSERT INTO members (id, name, status) VALUES (?, ?, ?)",

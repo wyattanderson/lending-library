@@ -7,10 +7,12 @@ import (
 
 	"github.com/99designs/gqlgen/graphql"
 
-	"github.com/wyattanderson/lending-library/internal/graph/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/batch"
+	"github.com/wyattanderson/lending-library/internal/framework/identity"
+	"github.com/wyattanderson/lending-library/internal/framework/loader"
+	"github.com/wyattanderson/lending-library/internal/framework/relay"
 	"github.com/wyattanderson/lending-library/internal/graph/model"
-	"github.com/wyattanderson/lending-library/internal/identity"
-	"github.com/wyattanderson/lending-library/internal/loader"
+	"github.com/wyattanderson/lending-library/internal/lending"
 	"github.com/wyattanderson/lending-library/internal/store"
 )
 
@@ -20,7 +22,7 @@ func (r *resolverRoot) Equipment() EquipmentResolver { return equipmentResolver{
 
 func equipmentFromRow(row store.Equipment) *model.Equipment {
 	return &model.Equipment{
-		RelayNode:  model.NewRelayNode(row.ID),
+		Record:     relay.NewRecord(row.ID),
 		AssetTag:   row.AssetTag,
 		Name:       row.Name,
 		CategoryID: row.CategoryID,
@@ -30,12 +32,12 @@ func equipmentFromRow(row store.Equipment) *model.Equipment {
 
 var equipmentByID = loader.NewIndexed(
 	(*store.Queries).EquipmentByIDs,
-	func(row store.Equipment) (identity.EquipmentID, *model.Equipment) {
+	func(row store.Equipment) (lending.EquipmentID, *model.Equipment) {
 		return row.ID, equipmentFromRow(row)
 	},
 )
 
-var equipmentCategory = batch.By(categoryByID, func(e *model.Equipment) identity.CategoryID {
+var equipmentCategory = batch.By(categoryByID, func(e *model.Equipment) lending.CategoryID {
 	return e.CategoryID
 })
 
@@ -50,7 +52,7 @@ func (r queryResolver) EquipmentItem(
 	ctx context.Context,
 	id identity.NodeID,
 ) (*model.Equipment, error) {
-	item, err := LoadByNodeID(ctx, id, equipmentByID(ctx, r.db).Load)
+	item, err := relay.LoadByNodeID(ctx, id, equipmentByID(ctx, r.db).Load)
 	if errors.Is(err, loader.ErrNotFound) {
 		return nil, nil
 	}
@@ -65,7 +67,7 @@ func (r queryResolver) Equipment(
 	first int32,
 	after *store.ListEquipmentCursor,
 ) (*model.EquipmentConnection, error) {
-	limit, err := pageLimit(first)
+	limit, err := relay.PageLimit(first)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +76,7 @@ func (r queryResolver) Equipment(
 		params.Search = strings.TrimSpace(*search)
 	}
 	if categoryID != nil {
-		id, err := identity.As[identity.CategoryKind](*categoryID)
+		id, err := identity.As[lending.CategoryKind](*categoryID)
 		if err != nil {
 			return nil, err
 		}
@@ -116,7 +118,7 @@ func (r queryResolver) Equipment(
 		byID.Prime(row.ID, item)
 		return item
 	}
-	conn.Edges, conn.PageInfo, err = forwardEdges(
+	conn.Edges, conn.PageInfo, err = relay.ForwardEdges(
 		rows,
 		first,
 		after,
