@@ -1,5 +1,12 @@
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  configure,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw/http";
 import { setupServer } from "msw/node";
@@ -11,6 +18,8 @@ import { handlers, workshopResponse } from "./mocks/handlers";
 
 const server = setupServer(...handlers);
 beforeAll(() => {
+  // The first Relay response and render can exceed one second on CI runners.
+  configure({ asyncUtilTimeout: 3000 });
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   // jsdom exposes the dialog element but doesn't implement its modal methods.
   HTMLDialogElement.prototype.showModal = function () {
