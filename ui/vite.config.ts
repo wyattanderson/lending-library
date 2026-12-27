@@ -7,7 +7,11 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [
-    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    tanstackRouter({
+      target: "react",
+      // Compile routes before tests start so first visits don't time out in CI.
+      autoCodeSplitting: !process.env.VITEST,
+    }),
     react(),
     babel({
       plugins: ["babel-plugin-relay"],
